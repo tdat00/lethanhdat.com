@@ -1,0 +1,5198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Xiangqi Parser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #121417;
+    --panel: #1b1f24;
+    --panel-2: #22272e;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #d97736;
+    --accent-hover: #e5884a;
+    --red-piece: #b92922;
+    --black-piece: #22252a;
+    --board-wood: #e9d2ad;
+    --board-line: #5b3b1e;
+    --ok: #3fb950;
+    --warn: #d29922;
+    --danger: #f85149;
+    --radius: 10px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --chess-font: "LXGW WenKai TC", "DFKai-SB", "BiauKai", "KaiTi", "STKaiti", "Kaiti TC", "PMingLiU", "Noto Serif TC", serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    min-height: 100vh;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ca332b, #9e1e18);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 19px;
+    font-weight: 700;
+    font-family: var(--chess-font);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 0 0 2px #9e1e18, inset 0 0 0 3.5px rgba(255,255,255,0.9);
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  .brand p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .menu-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hamburger-btn {
+    display: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    line-height: 1;
+    border-radius: 8px;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  button, .btn {
+    appearance: none;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.12s, border-color 0.12s, transform 0.05s;
+  }
+
+  button:hover:not(:disabled), .btn:hover {
+    background: #2b3139;
+    border-color: #484f58;
+  }
+
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+
+  button.active {
+    background: rgba(217, 119, 54, 0.2);
+    border-color: var(--accent);
+    color: #ffb885;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px 20px 28px;
+    max-width: 1200px;
+    margin: 0 auto;
+    align-items: start;
+  }
+
+  #sourceCard {
+    grid-column: 1 / -1;
+  }
+
+  .main-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  /* Play History */
+  .history-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .history-nav button {
+    padding: 3px 8px;
+    min-width: 28px;
+    justify-content: center;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 420px;
+    overflow-y: auto;
+    padding: 10px 12px 12px;
+  }
+  .history-init {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: #14181d;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .history-init:hover {
+    background: rgba(255,255,255,0.06);
+    border-color: #484f58;
+  }
+  .history-init.active {
+    background: rgba(217, 119, 54, 0.16);
+    border-color: var(--accent);
+  }
+  .history-init-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--muted);
+  }
+  .history-init-tag {
+    color: var(--text);
+  }
+  .history-init-fen {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    line-height: 1.38;
+    color: #c9d1d9;
+    word-break: break-all;
+  }
+  .history-pair-head {
+    display: grid;
+    grid-template-columns: 24px 1fr 1fr;
+    gap: 5px;
+    padding: 4px 4px 2px;
+    font-size: 10.5px;
+    font-weight: 650;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .history-pair-head .h-red { color: #ff8078; }
+  .history-pair-head .h-black { color: #a7d8ff; }
+  .history-row {
+    display: grid;
+    grid-template-columns: 24px 1fr 1fr;
+    gap: 5px;
+    align-items: center;
+  }
+  .history-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+    padding-right: 2px;
+  }
+  .history-move {
+    width: 100%;
+    padding: 5px 7px;
+    border-radius: 6px;
+    background: #14181d;
+    border: 1px solid transparent;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 650;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px;
+    cursor: pointer;
+    min-width: 0;
+  }
+  .history-move:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: #484f58;
+  }
+  .history-move.active {
+    background: rgba(217, 119, 54, 0.22);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .history-move .h-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .history-move.red .h-dot { background: #ef5350; }
+  .history-move.black .h-dot { background: #7dd3fc; }
+  .history-slot-empty {
+    padding: 5px 7px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    opacity: 0.45;
+  }
+  .history-empty {
+    padding: 10px 6px 4px;
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .controls-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .controls-actions button {
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 960px) {
+    #boardCard .board-wrap {
+      padding: 2px 0;
+    }
+    #boardCard .xq-board {
+      max-width: 480px;
+    }
+    #controlsCard .fen-box {
+      flex-direction: column;
+    }
+    #controlsCard .controls-actions button {
+      padding: 6px 9px;
+      font-size: 12px;
+    }
+  }
+
+  @media (max-width: 959px) {
+    main {
+      grid-template-columns: 1fr;
+      max-width: 920px;
+    }
+    .main-col,
+    .right-col {
+      display: contents;
+    }
+    #sourceCard { order: 1; }
+    #boardCard { order: 2; }
+    #enginePanel { order: 3; }
+    #controlsCard { order: 4; }
+    #historyCard { order: 5; }
+  }
+
+  .card.collapsed .card-body { display: none; }
+  .card.collapsed .card-header { border-bottom: none; }
+  .card.collapsed .card-header .toolbar { display: none; }
+  .card-header.collapsible { cursor: pointer; }
+  .card-header.collapsible:hover { background: rgba(255,255,255,0.04); }
+
+  /* Dual-Side Pikafish Score Bar */
+  .score-summary {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,0.18);
+  }
+  .score-side {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    min-width: 112px;
+  }
+  .score-side.red { color: #ff8078; }
+  .score-side.black { color: #a7d8ff; justify-content: flex-end; }
+  .score-val {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+  }
+  .score-val.pos { color: #56d364; background: rgba(63,185,80,0.16); }
+  .score-val.neg { color: #ff7b72; background: rgba(248,81,73,0.16); }
+  .score-bar-track {
+    height: 10px;
+    border-radius: 999px;
+    background: #232a35;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+  }
+  .score-bar-red {
+    height: 100%;
+    width: 50%;
+    background: linear-gradient(90deg, #b92922, #ef5350);
+    transition: width 0.25s ease;
+  }
+  .score-bar-black {
+    height: 100%;
+    flex: 1;
+    background: linear-gradient(90deg, #334155, #1e293b);
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+    flex-wrap: wrap;
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-body { padding: 14px; }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  /* Dropzone / Image Viewer */
+  .stage-wrap {
+    position: relative;
+    background: #0d1014;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    min-height: 440px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .stage-wrap.dragover {
+    border-color: var(--accent);
+    background: rgba(217, 119, 54, 0.08);
+  }
+
+  .drop-prompt {
+    text-align: center;
+    padding: 36px 24px;
+    color: var(--muted);
+    max-width: 360px;
+  }
+
+  .drop-prompt .icon {
+    font-size: 40px;
+    margin-bottom: 10px;
+    opacity: 0.8;
+  }
+
+  .drop-prompt strong {
+    display: block;
+    color: var(--text);
+    font-size: 15px;
+    margin-bottom: 6px;
+  }
+
+  .drop-prompt p {
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin: 0 0 14px;
+  }
+
+  #sourceCanvas {
+    display: none;
+    max-width: 100%;
+    max-height: 68vh;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  #warpedWrap {
+    display: none;
+    margin-top: 12px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+
+  #warpedWrap.visible { display: block; }
+
+  .warped-row {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  #warpedCanvas {
+    width: 240px;
+    height: auto;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #000;
+  }
+
+  .status-bar {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .pill.ok { color: var(--ok); border-color: rgba(63,185,80,0.4); background: rgba(63,185,80,0.08); }
+  .pill.warn { color: var(--warn); border-color: rgba(210,153,34,0.45); background: rgba(210,153,34,0.1); }
+  .pill.err { color: var(--danger); border-color: rgba(248,81,73,0.45); background: rgba(248,81,73,0.1); }
+
+  /* Right panel: FEN + Interactive Board */
+  .fen-box {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 0;
+  }
+
+  #fenInput {
+    flex: 1;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    padding: 9px 11px;
+    background: #0d1014;
+    color: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    outline: none;
+  }
+  #fenInput:focus { border-color: var(--accent); }
+
+  .options-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: center;
+    padding: 9px 12px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-size: 12.5px;
+  }
+
+  .opt-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .opt-group label { color: var(--muted); }
+
+  select {
+    background: #0d1014;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 7px;
+    font-size: 12.5px;
+  }
+
+  /* Interactive Board */
+  .board-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 10px 0 4px;
+  }
+
+  .xq-board {
+    position: relative;
+    width: 100%;
+    max-width: 450px;
+    aspect-ratio: 9 / 10;
+    background: var(--board-wood);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45), inset 0 0 0 2px #c29b61;
+    user-select: none;
+    overflow: hidden;
+  }
+
+  .xq-board svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .xq-grid {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    grid-template-rows: repeat(10, 1fr);
+  }
+
+  .xq-cell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    cursor: default;
+  }
+
+  .xq-cell.has-piece,
+  .xq-cell.legal-move,
+  .xq-cell.legal-capture {
+    cursor: pointer;
+  }
+
+  .xq-cell.low-conf::after {
+    content: "?";
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #d29922;
+    color: #000;
+    font-size: 10px;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .xq-cell.last-move::before {
+    content: "";
+    position: absolute;
+    inset: 6%;
+    border-radius: 10px;
+    background: rgba(217, 119, 54, 0.28);
+    box-shadow: inset 0 0 0 2px rgba(217, 119, 54, 0.6);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .xq-cell.legal-move::after {
+    content: "";
+    position: absolute;
+    width: 28%;
+    height: 28%;
+    border-radius: 50%;
+    background: rgba(22, 163, 74, 0.88);
+    box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.88), 0 2px 5px rgba(0, 0, 0, 0.35);
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .xq-cell.legal-move:hover::after {
+    transform: scale(1.18);
+  }
+
+  .xq-capture-ring {
+    position: absolute;
+    inset: 3%;
+    border-radius: 50%;
+    border: 3.5px solid #16a34a;
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), inset 0 0 0 1.5px rgba(255, 255, 255, 0.65);
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .xq-piece {
+    width: 85%;
+    height: 85%;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-family: var(--chess-font);
+    font-size: clamp(17px, 3.1vw, 28px);
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+    z-index: 2;
+    transition: transform 0.1s ease, box-shadow 0.12s ease;
+  }
+
+  .xq-cell.has-piece:hover .xq-piece {
+    transform: scale(1.05);
+  }
+
+  .xq-cell.selected .xq-piece {
+    transform: scale(1.09);
+  }
+
+  .xq-piece.red {
+    background: radial-gradient(circle at 35% 30%, #ca332b, #9e1e18);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.42), inset 0 0 0 2.5px #9e1e18, inset 0 0 0 4.2px rgba(255,255,255,0.92);
+  }
+  .xq-piece.black {
+    background: radial-gradient(circle at 35% 30%, #34383e, #181a1e);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.48), inset 0 0 0 2.5px #1c1f24, inset 0 0 0 4.2px rgba(255,255,255,0.92);
+  }
+
+  .xq-cell.selected .xq-piece.red {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5), 0 0 0 3px #ffb703, 0 0 14px rgba(255,183,3,0.75), inset 0 0 0 2.5px #9e1e18, inset 0 0 0 4.2px rgba(255,255,255,0.95);
+  }
+  .xq-cell.selected .xq-piece.black {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.55), 0 0 0 3px #ffb703, 0 0 14px rgba(255,183,3,0.75), inset 0 0 0 2.5px #1c1f24, inset 0 0 0 4.2px rgba(255,255,255,0.95);
+  }
+
+  .xq-cell.in-check::before {
+    content: "";
+    position: absolute;
+    inset: 2%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(248, 81, 73, 0.55) 0%, rgba(248, 81, 73, 0.18) 65%, transparent 100%);
+    box-shadow: 0 0 0 2.5px rgba(248, 81, 73, 0.85);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(12px);
+    background: #232a32;
+    color: #fff;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-size: 13px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.warn { border-color: var(--warn); color: #f6d57a; }
+  .toast.ok { border-color: var(--ok); color: #8ee59b; }
+  .toast.err { border-color: var(--danger); color: #ffa198; }
+
+  .hidden-input { display: none; }
+
+  .notice {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.45;
+    background: rgba(210,153,34,0.1);
+    border: 1px solid rgba(210,153,34,0.35);
+    color: #e9c97a;
+    display: none;
+  }
+  .notice.visible { display: block; }
+  .notice.err {
+    background: rgba(248,81,73,0.1);
+    border-color: rgba(248,81,73,0.4);
+    color: #ffa198;
+  }
+
+  /* Board Arrow Overlay */
+  #arrowSvg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Pikafish Engine Analysis Panel */
+  .engine-panel {
+    margin-top: 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .engine-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+    flex-wrap: wrap;
+  }
+
+  .engine-title {
+    font-size: 12.5px;
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .engine-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .engine-controls button, .engine-controls select {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  .engine-progress {
+    height: 3px;
+    background: rgba(255,255,255,0.06);
+    overflow: hidden;
+    display: none;
+  }
+  .engine-progress.active { display: block; }
+  .engine-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.15s ease;
+  }
+
+  .engine-sides {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  @media (max-width: 680px) {
+    .engine-sides {
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 6px;
+    }
+    .move-pv { display: none; }
+  }
+
+  .side-col {
+    background: #14181d;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .side-col-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 650;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .side-col-head.red { color: #ff8078; background: rgba(185, 41, 34, 0.14); }
+  .side-col-head.black { color: #a7d8ff; background: rgba(56, 189, 248, 0.09); }
+
+  .side-col-meta {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .move-list {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    gap: 5px;
+    min-height: 112px;
+  }
+
+  .move-empty {
+    margin: auto;
+    padding: 18px 8px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .move-item {
+    display: grid;
+    grid-template-columns: 24px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+
+  .move-item:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(217, 119, 54, 0.55);
+  }
+
+  .move-item.turn-locked {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .move-item.turn-locked:hover {
+    background: rgba(255,255,255,0.03);
+    border-color: transparent;
+  }
+
+  .rank-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  .rank-badge.r1 { background: #e53935; }
+  .rank-badge.r2 { background: #fb8c00; }
+  .rank-badge.r3 { background: #c99700; }
+  .rank-badge.b1 { background: #16a34a; }
+  .rank-badge.b2 { background: #0284c7; }
+  .rank-badge.b3 { background: #7c3aed; }
+
+  .move-main {
+    min-width: 0;
+  }
+
+  .move-label {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 13.5px;
+    font-weight: 650;
+  }
+
+  .move-cn {
+    font-family: var(--mono);
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .move-uci {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .move-pv {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  .eval-pill {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .eval-pill.pos { color: #56d364; background: rgba(63,185,80,0.14); }
+  .eval-pill.neg { color: #ff7b72; background: rgba(248,81,73,0.14); }
+
+  .engine-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--muted);
+    flex-wrap: wrap;
+  }
+
+  /* Mobile optimizations (desktop unchanged) */
+  @media (max-width: 640px) {
+    header {
+      padding: 10px 12px;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+    .brand p { display: none; }
+    .brand h1 { font-size: 15.5px; }
+    .hamburger-btn {
+      display: inline-flex;
+      flex-shrink: 0;
+    }
+    #btnCamera {
+      min-height: 40px;
+      padding: 7px 11px;
+      font-size: 13px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .header-actions {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      min-width: 196px;
+      padding: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+      flex-direction: column;
+      gap: 6px;
+      z-index: 60;
+    }
+    .header-actions.open {
+      display: flex;
+    }
+    .header-actions button {
+      width: 100%;
+      justify-content: flex-start;
+      min-height: 40px;
+      padding: 9px 12px;
+      font-size: 13.5px;
+    }
+
+    main {
+      padding: 10px 8px calc(24px + env(safe-area-inset-bottom));
+      gap: 10px;
+    }
+    .card-header { padding: 9px 10px; gap: 8px; }
+    .card-body { padding: 10px; }
+    .toolbar { width: 100%; }
+    .toolbar button {
+      flex: 1 1 auto;
+      justify-content: center;
+      min-height: 36px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+
+    .stage-wrap { min-height: 280px; }
+    .drop-prompt { padding: 24px 14px; }
+    .drop-prompt .btn-row { flex-direction: column; }
+
+    .fen-box {
+      flex-direction: column;
+      gap: 6px;
+    }
+    #fenInput {
+      font-size: 16px; /* prevent iOS Safari auto-zoom on focus */
+      padding: 10px;
+    }
+    #btnCopyFen,
+    #btnFlipBoard {
+      justify-content: center;
+      min-height: 40px;
+    }
+
+    .options-row {
+      padding: 8px 10px;
+      gap: 8px 12px;
+    }
+    select {
+      min-height: 34px;
+      font-size: 13px;
+    }
+
+    .xq-piece {
+      font-size: clamp(14px, 6.2vw, 28px);
+    }
+    .xq-piece.red {
+      box-shadow: 0 1px 4px rgba(0,0,0,0.42), inset 0 0 0 2px #9e1e18, inset 0 0 0 3.2px rgba(255,255,255,0.92);
+    }
+    .xq-piece.black {
+      box-shadow: 0 1px 4px rgba(0,0,0,0.48), inset 0 0 0 2px #1c1f24, inset 0 0 0 3.2px rgba(255,255,255,0.92);
+    }
+
+    .engine-controls {
+      width: 100%;
+    }
+    .engine-controls button, .engine-controls select {
+      flex: 1 1 auto;
+      justify-content: center;
+      min-height: 36px;
+      padding: 6px 8px;
+    }
+    .score-summary {
+      padding: 8px 8px;
+      gap: 8px;
+    }
+    .score-side {
+      min-width: auto;
+      gap: 5px;
+      font-size: 11.5px;
+    }
+    .score-val {
+      font-size: 12px;
+      padding: 2px 6px;
+    }
+    .move-item {
+      grid-template-columns: 18px 1fr auto;
+      gap: 5px;
+      padding: 6px 5px;
+    }
+    .rank-badge {
+      width: 18px;
+      height: 18px;
+      font-size: 10px;
+    }
+    .move-label {
+      flex-direction: column;
+      gap: 1px;
+    }
+    .move-cn { font-size: 12.5px; }
+    .move-uci { font-size: 10px; }
+    .eval-pill {
+      font-size: 10px;
+      padding: 1px 4px;
+    }
+    .side-col-head {
+      padding: 5px 6px;
+      font-size: 10.5px;
+      gap: 4px;
+    }
+    .side-col-meta { font-size: 9.5px; }
+    .move-list {
+      padding: 4px;
+      gap: 4px;
+      min-height: 92px;
+    }
+    .toast {
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      max-width: calc(100vw - 24px);
+      text-align: center;
+    }
+  }
+
+  /* Config Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(3px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 120;
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    width: 100%;
+    max-width: 400px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+  }
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14.5px;
+    font-weight: 650;
+  }
+  .modal-close {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 6px;
+    font-size: 16px;
+    line-height: 1;
+  }
+  .modal-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modal-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13.5px;
+  }
+  .modal-field label {
+    color: var(--text);
+    font-weight: 500;
+  }
+  .modal-field select {
+    min-width: 158px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  .modal-check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13.5px;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+  .modal-check input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.02);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge">帥</div>
+    <div>
+      <h1>Xiangqi Parser</h1>
+      <p>Pure HTML/CSS/JS perspective-aware board &amp; Chinese piece parser</p>
+    </div>
+  </div>
+  <div class="menu-wrap">
+    <input type="file" id="fileInput" class="hidden-input" accept="image/*" />
+    <input type="file" id="cameraInput" class="hidden-input" accept="image/*" capture="environment" />
+    <button class="primary" id="btnCamera">Take Photo</button>
+    <button class="hamburger-btn" id="btnMenuToggle" aria-label="Menu" aria-expanded="false" aria-controls="headerActions">☰</button>
+    <div class="header-actions" id="headerActions">
+      <button id="btnPaste">Paste (Ctrl+V)</button>
+      <button id="btnUpload">Upload Image</button>
+      <button id="btnConfig" aria-haspopup="dialog" aria-controls="configModal">⚙ Config</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- SOURCE IMAGE & PERSPECTIVE CORNERS (COLLAPSED BY DEFAULT) -->
+  <section class="card collapsed" id="sourceCard">
+    <div class="card-header collapsible" id="sourceCardHeader">
+      <div class="card-title">
+        <span id="sourceToggleIcon">▸</span>
+        Source Image
+        <span class="pill" id="sourceSummaryPill">No image</span>
+        <span class="pill" id="cornerHint" style="display:none;">Drag corners to align outer grid lines</span>
+      </div>
+      <div class="toolbar">
+        <button id="btnAutoDetect" disabled>Auto-Detect Grid</button>
+        <button id="btnReparse" class="primary" disabled>Parse Board</button>
+        <button id="btnToggleWarped" disabled>Show Warped</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="stage-wrap" id="dropzone">
+        <div class="drop-prompt" id="dropPrompt">
+          <div class="icon">♟️</div>
+          <strong>Drop a Xiangqi screenshot or photo here</strong>
+          <p>Works with clean screenshots and tilted phone photos of screens (e.g. play.xiangqi.com). You can also press <b>Ctrl+V</b> to paste from clipboard.</p>
+          <div class="btn-row" style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <button class="primary" id="btnDropUpload">Choose Image File</button>
+            <button id="btnDropCamera">Take Photo</button>
+          </div>
+        </div>
+        <canvas id="sourceCanvas"></canvas>
+      </div>
+
+      <div class="notice" id="noticeBox"></div>
+
+      <div class="status-bar">
+        <span id="statusText">Ready. Load an image to begin.</span>
+        <span id="statsBadges"></span>
+      </div>
+
+      <div id="warpedWrap">
+        <div class="warped-row">
+          <canvas id="warpedCanvas" width="900" height="1000"></canvas>
+          <div style="flex:1; min-width: 180px;">
+            <div style="font-size:12.5px; font-weight:600; margin-bottom:6px;">Perspective-Corrected Grid</div>
+            <p class="hint" style="margin:0 0 8px;">
+              Green circles mark detected Red/Black pieces. Yellow rings indicate lower glyph-match confidence — check them on the board editor.
+            </p>
+            <div class="hint" id="glyphFontInfo"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN COLUMN: PARSED BOARD & PIKAFISH ENGINE -->
+  <div class="main-col">
+    <section class="card" id="boardCard">
+      <div class="card-header">
+        <div class="card-title">Parsed Board</div>
+      </div>
+      <div class="card-body">
+        <div class="board-wrap">
+          <div class="xq-board" id="xqBoard">
+            <svg viewBox="0 0 900 1000" aria-hidden="true" id="boardSvg"></svg>
+            <div class="xq-grid" id="boardGrid"></div>
+            <svg viewBox="0 0 900 1000" aria-hidden="true" id="arrowSvg"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="card engine-panel" id="enginePanel">
+        <div class="engine-header">
+          <div class="engine-title">
+            <span>Pikafish Engine (Top 3)</span>
+            <span class="pill" id="engineStatus">Idle</span>
+          </div>
+          <div class="engine-controls">
+            <select id="engineLimit" title="Search budget per side">
+              <option value="time:1500">1.5s / side</option>
+              <option value="time:3000">3s / side</option>
+              <option value="time:6000">6s / side</option>
+              <option value="depth:12">Depth 12</option>
+              <option value="depth:15" selected>Depth 15</option>
+              <option value="depth:20">Depth 20</option>
+            </select>
+            <select id="arrowFilter" title="Which move arrows to show on board">
+              <option value="active">Arrows: Turn</option>
+              <option value="red">Arrows: Red</option>
+              <option value="black">Arrows: Black</option>
+              <option value="both" selected>Arrows: Both</option>
+              <option value="off">Arrows: Off</option>
+            </select>
+            <button class="primary" id="btnAnalyze">Analyze</button>
+            <button id="btnStopEngine" disabled>Stop</button>
+          </div>
+        </div>
+        <div class="engine-progress" id="engineProgress">
+          <div class="engine-progress-bar" id="engineProgressBar"></div>
+        </div>
+        <div class="score-summary" id="scoreSummary">
+          <div class="score-side red">
+            <span>Red</span>
+            <span class="score-val" id="redScoreVal">—</span>
+          </div>
+          <div class="score-bar-track" title="Pikafish evaluation balance (Red vs Black)">
+            <div class="score-bar-red" id="scoreBarRed"></div>
+            <div class="score-bar-black"></div>
+          </div>
+          <div class="score-side black">
+            <span class="score-val" id="blackScoreVal">—</span>
+            <span>Black</span>
+          </div>
+        </div>
+        <div class="engine-sides">
+          <div class="side-col">
+            <div class="side-col-head red">
+              <span>● Red Best Moves</span>
+              <span class="side-col-meta" id="redMeta">—</span>
+            </div>
+            <div class="move-list" id="redMoves">
+              <div class="move-empty">Click <b>Analyze</b> to run Pikafish WASM</div>
+            </div>
+          </div>
+          <div class="side-col">
+            <div class="side-col-head black">
+              <span>● Black Best Moves</span>
+              <span class="side-col-meta" id="blackMeta">—</span>
+            </div>
+            <div class="move-list" id="blackMoves">
+              <div class="move-empty">Click <b>Analyze</b> to run Pikafish WASM</div>
+            </div>
+          </div>
+        </div>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN: FEN & CONTROLS + PLAY HISTORY (1/3 of main column) -->
+  <div class="right-col">
+    <section class="card" id="controlsCard">
+      <div class="card-header">
+        <div class="card-title">FEN &amp; Controls</div>
+      </div>
+      <div class="card-body">
+        <div class="fen-box">
+          <input type="text" id="fenInput" spellcheck="false" aria-label="FEN string" />
+          <div class="controls-actions">
+            <button class="primary" id="btnCopyFen">Copy FEN</button>
+            <button id="btnFlipBoard">Flip Orientation</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="historyCard">
+      <div class="card-header">
+        <div class="card-title">
+          <span>Play History</span>
+          <span class="pill" id="historyCount">0</span>
+        </div>
+        <div class="history-nav">
+          <button id="btnHistPrev" title="Previous step" aria-label="Previous step" disabled>‹</button>
+          <button id="btnHistNext" title="Next step" aria-label="Next step" disabled>›</button>
+        </div>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </section>
+  </div>
+</main>
+
+<div class="modal-backdrop" id="configModal" role="dialog" aria-modal="true" aria-labelledby="configModalTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="configModalTitle">Config</span>
+      <button class="modal-close" id="btnCloseConfig" aria-label="Close config">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label for="sideToMove">Turn</label>
+        <select id="sideToMove">
+          <option value="w">Red (w)</option>
+          <option value="b">Black (b)</option>
+        </select>
+      </div>
+      <div class="modal-field">
+        <label for="elephantChar">Elephant notation</label>
+        <select id="elephantChar">
+          <option value="B">B / b (standard)</option>
+          <option value="E">E / e</option>
+        </select>
+      </div>
+      <div class="modal-field">
+        <label for="knightChar">Knight notation</label>
+        <select id="knightChar">
+          <option value="N">N / n (standard)</option>
+          <option value="H">H / h</option>
+        </select>
+      </div>
+      <label class="modal-check"><input type="checkbox" id="chkShowConf" checked /> Flag uncertain pieces (?)</label>
+      <label class="modal-check"><input type="checkbox" id="chkEnforceRules" checked /> Enforce Xiangqi rules</label>
+      <label class="modal-check"><input type="checkbox" id="chkAutoAnalyze" checked /> Auto-analyze after load</label>
+    </div>
+    <div class="modal-footer">
+      <button class="primary" id="btnDoneConfig">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // Constants & Piece Definitions
+  // =========================================================================
+  const WARP_W = 900;
+  const WARP_H = 1000;
+  const CELL = 100;
+  const MARGIN = 50; // centers at 50 + c*100, 50 + r*100
+
+  // Canonical piece codes: uppercase = Red, lowercase = Black
+  // Standard internal representation always uses K,A,B,N,R,C,P / k,a,b,n,r,c,p
+  const PIECE_INFO = {
+    K: { color: 'red',   glyph: '帥', name: 'Red General',   alts: ['帥', '将', '將'] },
+    A: { color: 'red',   glyph: '仕', name: 'Red Advisor',   alts: ['仕', '士'] },
+    B: { color: 'red',   glyph: '相', name: 'Red Elephant',  alts: ['相', '象'] },
+    N: { color: 'red',   glyph: '傌', name: 'Red Horse',     alts: ['傌', '馬', '马'] },
+    R: { color: 'red',   glyph: '俥', name: 'Red Chariot',   alts: ['俥', '車', '车'] },
+    C: { color: 'red',   glyph: '炮', name: 'Red Cannon',    alts: ['炮', '砲'] },
+    P: { color: 'red',   glyph: '兵', name: 'Red Soldier',   alts: ['兵'] },
+
+    k: { color: 'black', glyph: '將', name: 'Black General', alts: ['將', '将', '帥'] },
+    a: { color: 'black', glyph: '士', name: 'Black Advisor', alts: ['士', '仕'] },
+    b: { color: 'black', glyph: '象', name: 'Black Elephant',alts: ['象', '相'] },
+    n: { color: 'black', glyph: '馬', name: 'Black Horse',   alts: ['馬', '傌', '马'] },
+    r: { color: 'black', glyph: '車', name: 'Black Chariot', alts: ['車', '俥', '车'] },
+    c: { color: 'black', glyph: '砲', name: 'Black Cannon',  alts: ['砲', '炮'] },
+    p: { color: 'black', glyph: '卒', name: 'Black Soldier', alts: ['卒', '兵'] },
+  };
+
+  const RED_CODES   = ['K', 'A', 'B', 'N', 'R', 'C', 'P'];
+  const BLACK_CODES = ['k', 'a', 'b', 'n', 'r', 'c', 'p'];
+
+  // Multiple CJK calligraphic/serif/sans font families to match xiangqi.com Kaiti style
+  const TEMPLATE_FONTS = [
+    '"LXGW WenKai TC", "DFKai-SB", "BiauKai", "KaiTi", "STKaiti", "Kaiti TC", serif',
+    '"PMingLiU", "MingLiU", "SimSun", "Songti SC", "Noto Serif CJK TC", "Noto Serif TC", serif',
+    '"Microsoft JhengHei", "Microsoft YaHei", "PingFang TC", "Noto Sans CJK TC", sans-serif',
+  ];
+
+  // =========================================================================
+  // Application State
+  // =========================================================================
+  const state = {
+    sourceImg: null,        // HTMLImageElement or canvas (scaled to max 1600px)
+    sourceW: 0,
+    sourceH: 0,
+    corners: null,          // [{x,y}, {x,y}, {x,y}, {x,y}] TL, TR, BR, BL in source coords
+    draggingCorner: -1,
+    board: emptyBoard(),    // 10x9 array of piece code or null (always in DISPLAY/FEN orientation: rank 9 at row 0)
+    confidence: emptyBoard(), // 10x9 array of { level: 'high'|'low', score, margin, glyph32, color }
+    lastWarpedCanvas: null,
+    lastParsedMeta: null,   // raw parse grid before flip
+    flippedOnParse: false,
+    displayFlipped: false,  // true when board is displayed with Red on top (matching screenshot)
+    selected: null,         // { r, c } in standard coordinates (rank 9 at row 0)
+    legalMoves: [],         // [{ r, c }] in standard coordinates for selected piece
+    lastMove: null,         // { r1, c1, r2, c2 } in standard coordinates
+    templates: { red: [], black: [] },
+    toastTimer: null,
+  };
+
+  function emptyBoard() {
+    return Array.from({ length: 10 }, () => Array(9).fill(null));
+  }
+
+  // =========================================================================
+  // DOM Elements
+  // =========================================================================
+  const el = {
+    fileInput: document.getElementById('fileInput'),
+    cameraInput: document.getElementById('cameraInput'),
+    btnUpload: document.getElementById('btnUpload'),
+    btnCamera: document.getElementById('btnCamera'),
+    btnDropUpload: document.getElementById('btnDropUpload'),
+    btnDropCamera: document.getElementById('btnDropCamera'),
+    btnPaste: document.getElementById('btnPaste'),
+    btnAutoDetect: document.getElementById('btnAutoDetect'),
+    btnReparse: document.getElementById('btnReparse'),
+    btnToggleWarped: document.getElementById('btnToggleWarped'),
+    btnFlipBoard: document.getElementById('btnFlipBoard'),
+    btnConfig: document.getElementById('btnConfig'),
+    configModal: document.getElementById('configModal'),
+    btnCloseConfig: document.getElementById('btnCloseConfig'),
+    btnDoneConfig: document.getElementById('btnDoneConfig'),
+    btnCopyFen: document.getElementById('btnCopyFen'),
+    sourceCard: document.getElementById('sourceCard'),
+    btnMenuToggle: document.getElementById('btnMenuToggle'),
+    headerActions: document.getElementById('headerActions'),
+    sourceCardHeader: document.getElementById('sourceCardHeader'),
+    sourceToggleIcon: document.getElementById('sourceToggleIcon'),
+    sourceSummaryPill: document.getElementById('sourceSummaryPill'),
+    cornerHint: document.getElementById('cornerHint'),
+    dropzone: document.getElementById('dropzone'),
+    dropPrompt: document.getElementById('dropPrompt'),
+    sourceCanvas: document.getElementById('sourceCanvas'),
+    warpedWrap: document.getElementById('warpedWrap'),
+    warpedCanvas: document.getElementById('warpedCanvas'),
+    noticeBox: document.getElementById('noticeBox'),
+    statusText: document.getElementById('statusText'),
+    statsBadges: document.getElementById('statsBadges'),
+    glyphFontInfo: document.getElementById('glyphFontInfo'),
+    fenInput: document.getElementById('fenInput'),
+    sideToMove: document.getElementById('sideToMove'),
+    elephantChar: document.getElementById('elephantChar'),
+    knightChar: document.getElementById('knightChar'),
+    chkShowConf: document.getElementById('chkShowConf'),
+    chkEnforceRules: document.getElementById('chkEnforceRules'),
+    boardSvg: document.getElementById('boardSvg'),
+    boardGrid: document.getElementById('boardGrid'),
+    arrowSvg: document.getElementById('arrowSvg'),
+    toast: document.getElementById('toast'),
+    engineStatus: document.getElementById('engineStatus'),
+    engineLimit: document.getElementById('engineLimit'),
+    arrowFilter: document.getElementById('arrowFilter'),
+    btnAnalyze: document.getElementById('btnAnalyze'),
+    btnStopEngine: document.getElementById('btnStopEngine'),
+    historyList: document.getElementById('historyList'),
+    historyCount: document.getElementById('historyCount'),
+    btnHistPrev: document.getElementById('btnHistPrev'),
+    btnHistNext: document.getElementById('btnHistNext'),
+    engineProgress: document.getElementById('engineProgress'),
+    engineProgressBar: document.getElementById('engineProgressBar'),
+    redMeta: document.getElementById('redMeta'),
+    redMoves: document.getElementById('redMoves'),
+    redScoreVal: document.getElementById('redScoreVal'),
+    blackMeta: document.getElementById('blackMeta'),
+    blackMoves: document.getElementById('blackMoves'),
+    blackScoreVal: document.getElementById('blackScoreVal'),
+    scoreBarRed: document.getElementById('scoreBarRed'),
+    chkAutoAnalyze: document.getElementById('chkAutoAnalyze'),
+  };
+
+  // =========================================================================
+  // UI Helpers
+  // =========================================================================
+  function showToast(msg, kind = '') {
+    el.toast.textContent = msg;
+    el.toast.className = 'toast show ' + kind;
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => { el.toast.className = 'toast'; }, 2600);
+  }
+
+  function showNotice(msg, isErr = false) {
+    el.noticeBox.textContent = msg;
+    el.noticeBox.className = 'notice visible' + (isErr ? ' err' : '');
+  }
+
+  function clearNotice() {
+    el.noticeBox.className = 'notice';
+    el.noticeBox.textContent = '';
+  }
+
+  function setStatus(text, badges = []) {
+    el.statusText.textContent = text;
+    el.statsBadges.innerHTML = '';
+    for (const b of badges) {
+      const span = document.createElement('span');
+      span.className = 'pill ' + (b.kind || '');
+      span.textContent = b.text;
+      el.statsBadges.appendChild(span);
+    }
+  }
+
+  // =========================================================================
+  // Board SVG Lines & Interactive Editor
+  // =========================================================================
+  function drawBoardSvg() {
+    const svg = el.boardSvg;
+    const ns = 'http://www.w3.org/2000/svg';
+    const add = (tag, attrs) => {
+      const node = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      svg.appendChild(node);
+      return node;
+    };
+    svg.innerHTML = '';
+
+    // Outer double border
+    add('rect', { x: 40, y: 40, width: 820, height: 920, fill: 'none', stroke: '#5b3b1e', 'stroke-width': 6 });
+    add('rect', { x: 50, y: 50, width: 800, height: 900, fill: 'none', stroke: '#5b3b1e', 'stroke-width': 2.5 });
+
+    // Horizontal lines
+    for (let r = 0; r < 10; r++) {
+      const y = 50 + r * 100;
+      add('line', { x1: 50, y1: y, x2: 850, y2: y, stroke: '#5b3b1e', 'stroke-width': 2 });
+    }
+    // Vertical lines (split at river except outer edges)
+    for (let c = 0; c < 9; c++) {
+      const x = 50 + c * 100;
+      if (c === 0 || c === 8) {
+        add('line', { x1: x, y1: 50, x2: x, y2: 950, stroke: '#5b3b1e', 'stroke-width': 2 });
+      } else {
+        add('line', { x1: x, y1: 50, x2: x, y2: 450, stroke: '#5b3b1e', 'stroke-width': 2 });
+        add('line', { x1: x, y1: 550, x2: x, y2: 950, stroke: '#5b3b1e', 'stroke-width': 2 });
+      }
+    }
+    // Palaces
+    const palaceLines = [
+      [350, 50, 550, 250], [550, 50, 350, 250],
+      [350, 750, 550, 950], [550, 750, 350, 950],
+    ];
+    for (const [x1, y1, x2, y2] of palaceLines) {
+      add('line', { x1, y1, x2, y2, stroke: '#5b3b1e', 'stroke-width': 2 });
+    }
+    // River labels
+    const riverFont = '"LXGW WenKai TC", "DFKai-SB", "BiauKai", "KaiTi", "STKaiti", serif';
+    const t1 = add('text', { x: 250, y: 518, 'text-anchor': 'middle', fill: '#7d4418', 'font-size': 46, 'font-weight': 700, 'font-family': riverFont, opacity: 0.85 });
+    t1.textContent = '楚 河';
+    const t2 = add('text', { x: 650, y: 518, 'text-anchor': 'middle', fill: '#7d4418', 'font-size': 46, 'font-weight': 700, 'font-family': riverFont, opacity: 0.85 });
+    t2.textContent = '漢 界';
+
+    // Crosshairs at cannon & pawn points
+    const marks = [
+      [1,2],[7,2],[0,3],[2,3],[4,3],[6,3],[8,3],
+      [0,6],[2,6],[4,6],[6,6],[8,6],[1,7],[7,7],
+    ];
+    const g = 8, len = 18;
+    for (const [c, r] of marks) {
+      const cx = 50 + c * 100, cy = 50 + r * 100;
+      const dirs = [];
+      if (c > 0) dirs.push([-1, -1], [-1, 1]);
+      if (c < 8) dirs.push([1, -1], [1, 1]);
+      for (const [dx, dy] of dirs) {
+        add('polyline', {
+          points: `${cx + dx * g},${cy + dy * (g + len)} ${cx + dx * g},${cy + dy * g} ${cx + dx * (g + len)},${cy + dy * g}`,
+          fill: 'none', stroke: '#5b3b1e', 'stroke-width': 2,
+        });
+      }
+    }
+  }
+
+  function renderBoard() {
+    el.boardGrid.innerHTML = '';
+    const showConf = el.chkShowConf.checked;
+    const std = getStandardBoard(state.board);
+    const redInCheck = isStandardKingInCheck(std, 'w');
+    const blackInCheck = isStandardKingInCheck(std, 'b');
+    const legalSet = new Set(state.legalMoves.map(m => `${m.r},${m.c}`));
+
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 9; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'xq-cell';
+        const code = state.board[r][c];
+        const conf = state.confidence[r][c];
+        const sc = toDisplayCoords(r, c);
+        const key = `${sc.r},${sc.c}`;
+
+        if (code) cell.classList.add('has-piece');
+
+        if (state.lastMove && (
+          (state.lastMove.r1 === sc.r && state.lastMove.c1 === sc.c) ||
+          (state.lastMove.r2 === sc.r && state.lastMove.c2 === sc.c)
+        )) {
+          cell.classList.add('last-move');
+        }
+
+        if (state.selected && state.selected.r === sc.r && state.selected.c === sc.c) {
+          cell.classList.add('selected');
+        }
+
+        if (code === 'K' && redInCheck) cell.classList.add('in-check');
+        if (code === 'k' && blackInCheck) cell.classList.add('in-check');
+
+        if (legalSet.has(key)) {
+          if (code) {
+            cell.classList.add('legal-capture');
+          } else {
+            cell.classList.add('legal-move');
+          }
+        }
+
+        if (code && showConf && conf && conf.level === 'low') {
+          cell.classList.add('low-conf');
+          cell.title = `Low confidence (${Math.round(conf.score * 100)}%, margin ${Math.round(conf.margin * 100)}%)`;
+        }
+        if (code) {
+          const info = PIECE_INFO[code];
+          const p = document.createElement('div');
+          p.className = 'xq-piece ' + info.color;
+          p.textContent = info.glyph;
+          cell.appendChild(p);
+        }
+        if (legalSet.has(key) && code) {
+          const ring = document.createElement('div');
+          ring.className = 'xq-capture-ring';
+          cell.appendChild(ring);
+        }
+
+        cell.addEventListener('click', () => handleBoardCellClick(sc.r, sc.c));
+        el.boardGrid.appendChild(cell);
+      }
+    }
+  }
+
+  // =========================================================================
+  // FEN Encode / Decode
+  // =========================================================================
+  function mapCodeForOutput(code) {
+    const eChar = el.elephantChar.value; // 'B' or 'E'
+    const nChar = el.knightChar.value;   // 'N' or 'H'
+    if (code === 'B') return eChar;
+    if (code === 'b') return eChar.toLowerCase();
+    if (code === 'N') return nChar;
+    if (code === 'n') return nChar.toLowerCase();
+    return code;
+  }
+
+  function mapCharToInternal(ch) {
+    if (ch === 'E') return 'B';
+    if (ch === 'e') return 'b';
+    if (ch === 'H') return 'N';
+    if (ch === 'h') return 'n';
+    return PIECE_INFO[ch] ? ch : null;
+  }
+
+  function toDisplayCoords(r, c) {
+    return state.displayFlipped ? { r: 9 - r, c: 8 - c } : { r, c };
+  }
+
+  function getStandardBoard(board) {
+    if (!state.displayFlipped) return board;
+    const out = emptyBoard();
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 9; c++) out[r][c] = board[9 - r][8 - c];
+    }
+    return out;
+  }
+
+  function boardToPlacement(board, useOutputNotation = true, isStandard = false) {
+    const std = isStandard ? board : getStandardBoard(board);
+    const rows = [];
+    for (let r = 0; r < 10; r++) {
+      let empty = 0, str = '';
+      for (let c = 0; c < 9; c++) {
+        const p = std[r][c];
+        if (!p) {
+          empty++;
+        } else {
+          if (empty > 0) { str += empty; empty = 0; }
+          str += useOutputNotation ? mapCodeForOutput(p) : p;
+        }
+      }
+      if (empty > 0) str += empty;
+      rows.push(str);
+    }
+    return rows.join('/');
+  }
+
+  function boardToFen(board) {
+    return `${boardToPlacement(board, true)} ${el.sideToMove.value} - - 0 1`;
+  }
+
+  function boardToEngineFen(board, side) {
+    return `${boardToPlacement(board, false)} ${side} - - 0 1`;
+  }
+
+  let lastAnalyzedPlacement = '';
+
+  function updateFenFromBoard() {
+    el.fenInput.value = boardToFen(state.board);
+    const placement = boardToPlacement(state.board, false);
+    if (placement !== lastAnalyzedPlacement) {
+      lastAnalyzedPlacement = placement;
+      if (typeof onBoardPositionChanged === 'function') onBoardPositionChanged();
+    } else if (typeof renderMoveArrows === 'function') {
+      renderMoveArrows();
+    }
+  }
+
+  function loadFenIntoBoard(fenStr) {
+    const parts = fenStr.trim().split(/\s+/);
+    const ranks = parts[0].split('/');
+    if (ranks.length !== 10) return false;
+    const next = emptyBoard();
+    for (let r = 0; r < 10; r++) {
+      let c = 0;
+      for (const ch of ranks[r]) {
+        if (ch >= '1' && ch <= '9') {
+          c += parseInt(ch, 10);
+        } else {
+          const code = mapCharToInternal(ch);
+          if (!code || c >= 9) return false;
+          next[r][c++] = code;
+        }
+      }
+      if (c !== 9) return false;
+    }
+    state.board = next;
+    state.confidence = emptyBoard();
+    state.displayFlipped = false;
+    state.selected = null;
+    state.legalMoves = [];
+    state.lastMove = null;
+    if (parts[1] === 'w' || parts[1] === 'b') el.sideToMove.value = parts[1];
+    renderBoard();
+    return true;
+  }
+
+  function flipBoardInPlace() {
+    const nextB = emptyBoard();
+    const nextC = emptyBoard();
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 9; c++) {
+        nextB[r][c] = state.board[9 - r][8 - c];
+        nextC[r][c] = state.confidence[9 - r][8 - c];
+      }
+    }
+    state.board = nextB;
+    state.confidence = nextC;
+    state.displayFlipped = !state.displayFlipped;
+    renderBoard();
+    updateFenFromBoard();
+  }
+
+  // =========================================================================
+  // Linear Algebra: 3x3 Homography (Perspective Transform)
+  // =========================================================================
+  function solveLinearSystem(A, b) {
+    const n = b.length;
+    const M = A.map((row, i) => [...row, b[i]]);
+    for (let col = 0; col < n; col++) {
+      // Partial pivot
+      let maxRow = col;
+      for (let r = col + 1; r < n; r++) {
+        if (Math.abs(M[r][col]) > Math.abs(M[maxRow][col])) maxRow = r;
+      }
+      if (Math.abs(M[maxRow][col]) < 1e-12) return null;
+      [M[col], M[maxRow]] = [M[maxRow], M[col]];
+      const pivot = M[col][col];
+      for (let j = col; j <= n; j++) M[col][j] /= pivot;
+      for (let r = 0; r < n; r++) {
+        if (r === col) continue;
+        const f = M[r][col];
+        for (let j = col; j <= n; j++) M[r][j] -= f * M[col][j];
+      }
+    }
+    return M.map(row => row[n]);
+  }
+
+  // Computes H mapping src points -> dst points (each array of 4 {x,y})
+  function computeHomography(src, dst) {
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) {
+      const sx = src[i].x, sy = src[i].y;
+      const dx = dst[i].x, dy = dst[i].y;
+      A.push([sx, sy, 1, 0, 0, 0, -dx * sx, -dx * sy]);
+      b.push(dx);
+      A.push([0, 0, 0, sx, sy, 1, -dy * sx, -dy * sy]);
+      b.push(dy);
+    }
+    const h = solveLinearSystem(A, b);
+    if (!h) return null;
+    return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+  }
+
+  function applyHomography(H, x, y) {
+    const w = H[6] * x + H[7] * y + H[8];
+    return {
+      x: (H[0] * x + H[1] * y + H[2]) / w,
+      y: (H[3] * x + H[4] * y + H[5]) / w,
+    };
+  }
+
+  function warpPerspective(srcCanvas, srcCorners, dstW, dstH, dstCorners) {
+    const sCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
+    const sw = srcCanvas.width, sh = srcCanvas.height;
+    const sData = sCtx.getImageData(0, 0, sw, sh).data;
+
+    // Map dst -> src
+    const Hinv = computeHomography(dstCorners, srcCorners);
+    const out = document.createElement('canvas');
+    out.width = dstW;
+    out.height = dstH;
+    const oCtx = out.getContext('2d', { willReadFrequently: true });
+    const oImg = oCtx.createImageData(dstW, dstH);
+    const dData = oImg.data;
+
+    for (let y = 0; y < dstH; y++) {
+      for (let x = 0; x < dstW; x++) {
+        const w = Hinv[6] * x + Hinv[7] * y + Hinv[8];
+        const sx = (Hinv[0] * x + Hinv[1] * y + Hinv[2]) / w;
+        const sy = (Hinv[3] * x + Hinv[4] * y + Hinv[5]) / w;
+        const idx = (y * dstW + x) * 4;
+        if (sx < 0 || sy < 0 || sx >= sw - 1 || sy >= sh - 1) {
+          dData[idx] = dData[idx + 1] = dData[idx + 2] = 0;
+          dData[idx + 3] = 255;
+          continue;
+        }
+        const x0 = sx | 0, y0 = sy | 0;
+        const fx = sx - x0, fy = sy - y0;
+        const i00 = (y0 * sw + x0) * 4;
+        const i10 = i00 + 4;
+        const i01 = i00 + sw * 4;
+        const i11 = i01 + 4;
+        const w00 = (1 - fx) * (1 - fy);
+        const w10 = fx * (1 - fy);
+        const w01 = (1 - fx) * fy;
+        const w11 = fx * fy;
+        dData[idx]     = sData[i00]     * w00 + sData[i10]     * w10 + sData[i01]     * w01 + sData[i11]     * w11;
+        dData[idx + 1] = sData[i00 + 1] * w00 + sData[i10 + 1] * w10 + sData[i01 + 1] * w01 + sData[i11 + 1] * w11;
+        dData[idx + 2] = sData[i00 + 2] * w00 + sData[i10 + 2] * w10 + sData[i01 + 2] * w01 + sData[i11 + 2] * w11;
+        dData[idx + 3] = 255;
+      }
+    }
+    oCtx.putImageData(oImg, 0, 0);
+    return out;
+  }
+
+  // =========================================================================
+  // Auto Board & Structural Grid Detection (Palace X-Diagonals + River Break)
+  // =========================================================================
+  function isBoardWoodPixel(r, g, b, mode = 0) {
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    const sat = max === 0 ? 0 : (max - min) / max;
+    if (mode === 0) {
+      // Strict warm wood: excludes pale cream/off-white page margins & footers
+      if (lum < 95 || lum > 242) return false;
+      if (sat < 0.065 || sat > 0.52) return false;
+      if (r < b + 12) return false;
+      if (g > r + 10) return false;
+      if (r - g > 68) return false;
+      return true;
+    }
+    if (mode === 1) {
+      // Relaxed warm wood: handles cooler white balance on monitor photos
+      if (lum < 95 || lum > 245) return false;
+      if (sat > 0.52) return false;
+      if (r < b + 6) return false;
+      if (g > r + 10) return false;
+      if (r - g > 68) return false;
+      return true;
+    }
+    // Neutral / cool monitor photo fallback
+    if (lum < 95 || lum > 245) return false;
+    if (sat > 0.45) return false;
+    if (r < b - 10) return false;
+    if (Math.abs(r - g) > 22) return false;
+    return true;
+  }
+
+  function autoDetectBoardCorners(srcCanvas) {
+    const sw = srcCanvas.width, sh = srcCanvas.height;
+    const maxDim = 420;
+    const scale = Math.min(1, maxDim / Math.max(sw, sh));
+    const dw = Math.round(sw * scale), dh = Math.round(sh * scale);
+
+    const tmp = document.createElement('canvas');
+    tmp.width = dw; tmp.height = dh;
+    const tCtx = tmp.getContext('2d', { willReadFrequently: true });
+    tCtx.drawImage(srcCanvas, 0, 0, dw, dh);
+    const data = tCtx.getImageData(0, 0, dw, dh).data;
+
+    let bestOverall = [];
+    const mask = new Uint8Array(dw * dh);
+    const dil = new Uint8Array(dw * dh);
+    const visited = new Uint8Array(dw * dh);
+    const stack = new Int32Array(dw * dh);
+
+    // Try strict wood mask first (rejects cream web-page margins); require solid fill ratio (>= 0.42)
+    // so sparse "Swiss-cheese" masks on cool-white-balance monitor photos fall back cleanly!
+    for (const mode of [0, 1, 2]) {
+      mask.fill(0); dil.fill(0); visited.fill(0);
+      let bestComp = [];
+      let bestFill = 0;
+      for (let i = 0; i < dw * dh; i++) {
+        const p = i * 4;
+        if (isBoardWoodPixel(data[p], data[p + 1], data[p + 2], mode)) mask[i] = 1;
+      }
+      for (let y = 1; y < dh - 1; y++) {
+        for (let x = 1; x < dw - 1; x++) {
+          const i = y * dw + x;
+          let cnt = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) cnt += mask[i + dy * dw + dx];
+          }
+          dil[i] = cnt >= 5 ? 1 : 0;
+        }
+      }
+      for (let i = 0; i < dw * dh; i++) {
+        if (!dil[i] || visited[i]) continue;
+        let top = 0;
+        stack[top++] = i;
+        visited[i] = 1;
+        const comp = [];
+        let minX = dw, maxX = 0, minY = dh, maxY = 0;
+        while (top > 0) {
+          const cur = stack[--top];
+          comp.push(cur);
+          const cx = cur % dw;
+          const cy = (cur / dw) | 0;
+          if (cx < minX) minX = cx;
+          if (cx > maxX) maxX = cx;
+          if (cy < minY) minY = cy;
+          if (cy > maxY) maxY = cy;
+          if (cx > 0 && dil[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; stack[top++] = cur - 1; }
+          if (cx < dw - 1 && dil[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; stack[top++] = cur + 1; }
+          if (cy > 0 && dil[cur - dw] && !visited[cur - dw]) { visited[cur - dw] = 1; stack[top++] = cur - dw; }
+          if (cy < dh - 1 && dil[cur + dw] && !visited[cur + dw]) { visited[cur + dw] = 1; stack[top++] = cur + dw; }
+        }
+        const bw = maxX - minX + 1, bh = maxY - minY + 1;
+        if (bw < dw * 0.2 || bh < dh * 0.2) continue;
+        if (comp.length > bestComp.length) {
+          bestComp = comp;
+          bestFill = comp.length / Math.max(1, bw * bh);
+        }
+      }
+      if (bestComp.length > bestOverall.length) bestOverall = bestComp;
+      if (bestComp.length >= dw * dh * 0.10 && bestFill >= 0.42) {
+        bestOverall = bestComp;
+        break;
+      }
+    }
+
+    const bestComp = bestOverall;
+
+    if (bestComp.length < dw * dh * 0.08) {
+      const bw = sw * 0.65;
+      const bh = Math.min(sh * 0.85, bw * (10 / 9));
+      const rw = bh * (9 / 10);
+      const x0 = (sw - rw) / 2, y0 = (sh - bh) / 2;
+      return [
+        { x: x0, y: y0 },
+        { x: x0 + rw, y: y0 },
+        { x: x0 + rw, y: y0 + bh },
+        { x: x0, y: y0 + bh },
+      ];
+    }
+
+    // If a thin UI border bridged the board to a pale side panel (common on full-browser
+    // screenshots of play.xiangqi.com), strip 1-4px border lines and isolate the dense 2D core.
+    let cMinX = dw, cMaxX = 0, cMinY = dh, cMaxY = 0;
+    for (let k = 0; k < bestComp.length; k++) {
+      const idx = bestComp[k];
+      const x = idx % dw;
+      const y = (idx / dw) | 0;
+      if (x < cMinX) cMinX = x;
+      if (x > cMaxX) cMaxX = x;
+      if (y < cMinY) cMinY = y;
+      if (y > cMaxY) cMaxY = y;
+    }
+    const cW = cMaxX - cMinX + 1, cH = cMaxY - cMinY + 1;
+    const cFill = bestComp.length / Math.max(1, cW * cH);
+    let finalComp = bestComp;
+
+    if (cW > cH * 1.18 || cH > cW * 1.32 || cFill < 0.62) {
+      const inComp = new Uint8Array(dw * dh);
+      for (let k = 0; k < bestComp.length; k++) inComp[bestComp[k]] = 1;
+
+      const colHist = new Int32Array(dw);
+      const rowHist = new Int32Array(dh);
+      let thickTotal = 0;
+      for (let y = 3; y < dh - 3; y++) {
+        for (let x = 3; x < dw - 3; x++) {
+          const i = y * dw + x;
+          if (!inComp[i]) continue;
+          let hCnt = 0, vCnt = 0;
+          for (let d = -3; d <= 3; d++) {
+            hCnt += inComp[i + d];
+            vCnt += inComp[i + d * dw];
+          }
+          if (hCnt >= 5 && vCnt >= 5) {
+            colHist[x]++;
+            rowHist[y]++;
+            thickTotal++;
+          }
+        }
+      }
+
+      if (thickTotal >= dw * dh * 0.06) {
+        const findDenseRange = (hist) => {
+          const nz = [];
+          for (let i = 0; i < hist.length; i++) if (hist[i] > 0) nz.push(hist[i]);
+          if (nz.length === 0) return [0, hist.length - 1];
+          nz.sort((a, b) => a - b);
+          const p90 = nz[Math.floor(nz.length * 0.9)];
+          const thr = Math.max(12, p90 * 0.25);
+          let bestSum = -1, bestLo = 0, bestHi = hist.length - 1;
+          let curLo = -1, curSum = 0;
+          for (let i = 0; i < hist.length; i++) {
+            if (hist[i] >= thr) {
+              if (curLo < 0) { curLo = i; curSum = 0; }
+              curSum += hist[i];
+            } else if (curLo >= 0) {
+              if (curSum > bestSum) { bestSum = curSum; bestLo = curLo; bestHi = i - 1; }
+              curLo = -1;
+            }
+          }
+          if (curLo >= 0 && curSum > bestSum) { bestLo = curLo; bestHi = hist.length - 1; }
+          return [bestLo, bestHi];
+        };
+
+        const [x0, x1] = findDenseRange(colHist);
+        const [y0, y1] = findDenseRange(rowHist);
+        const cropped = [];
+        for (let k = 0; k < bestComp.length; k++) {
+          const idx = bestComp[k];
+          const x = idx % dw;
+          const y = (idx / dw) | 0;
+          if (x >= x0 && x <= x1 && y >= y0 && y <= y1) cropped.push(idx);
+        }
+        if (cropped.length >= dw * dh * 0.06) {
+          finalComp = cropped;
+        }
+      }
+    }
+
+    let tl = { s: Infinity, x: 0, y: 0 };
+    let br = { s: -Infinity, x: 0, y: 0 };
+    let tr = { s: -Infinity, x: 0, y: 0 };
+    let bl = { s: Infinity, x: 0, y: 0 };
+    for (let k = 0; k < finalComp.length; k++) {
+      const idx = finalComp[k];
+      const x = idx % dw;
+      const y = (idx / dw) | 0;
+      const sum = x + y;
+      const diff = x - y;
+      if (sum < tl.s) tl = { s: sum, x, y };
+      if (sum > br.s) br = { s: sum, x, y };
+      if (diff > tr.s) tr = { s: diff, x, y };
+      if (diff < bl.s) bl = { s: diff, x, y };
+    }
+
+    const coarse = [
+      { x: tl.x / scale, y: tl.y / scale },
+      { x: tr.x / scale, y: tr.y / scale },
+      { x: br.x / scale, y: br.y / scale },
+      { x: bl.x / scale, y: bl.y / scale },
+    ];
+
+    return refineCornersToGridLines(srcCanvas, coarse);
+  }
+
+  function refineCornersToGridLines(srcCanvas, coarseCorners) {
+    // Structural Landmark Grid Solver:
+    // 1. Warp coarse board with 28px padding so all 10x9 lines stay inside.
+    // 2. Mask out Red/Black pieces & non-wood pixels, build central-strip H/V line profiles.
+    // 3. Find fundamental cell pitch (dx, dy) via multi-lag Autocorrelation + cross-pollinated phases.
+    // 4. Lock exact (x0, y0, dx, dy) using BOTH Palace X-Diagonals (3,0)-(5,2) & (3,7)-(5,9)
+    //    AND the River vertical-line break at row 4..5 (immune to off-by-1 row/col shifts!).
+    // 5. Sub-pixel perspective refinement via 2-half inner-line linear regression.
+    const rw = 560, rh = 620, pad = 28;
+    const dst = [
+      { x: pad, y: pad },
+      { x: rw - pad, y: pad },
+      { x: rw - pad, y: rh - pad },
+      { x: pad, y: rh - pad },
+    ];
+    const warped = warpPerspective(srcCanvas, coarseCorners, rw, rh, dst);
+    const ctx = warped.getContext('2d', { willReadFrequently: true });
+    const d = ctx.getImageData(0, 0, rw, rh).data;
+
+    const lum = new Float32Array(rw * rh);
+    const isPiecePx = new Uint8Array(rw * rh);
+    const warm = new Uint8Array(rw * rh);
+    const lums = [];
+    const rbs = [];
+    for (let i = 0; i < rw * rh; i++) {
+      const p = i * 4;
+      const r = d[p], g = d[p + 1], b = d[p + 2];
+      const l = 0.299 * r + 0.587 * g + 0.114 * b;
+      lum[i] = l;
+      const isP = (r - g > 38 && r - b > 38 && r > 85) || (l < 85 && Math.abs(r - g) < 35 && Math.abs(g - b) < 35);
+      if (isP) isPiecePx[i] = 1;
+      if (i % 41 === 0) {
+        lums.push(l);
+        if (!isP && l > 95 && Math.abs(r - g) < 30) rbs.push(r - b);
+      }
+    }
+    lums.sort((a, b) => a - b);
+    const bg = lums[Math.floor(lums.length * 0.72)] || 200;
+    rbs.sort((a, b) => a - b);
+    const medRB = rbs.length > 0 ? rbs[rbs.length >> 1] : 15;
+    // Adaptive warmth threshold: +6 on warm boards, adapts down to -12 on cool monitor photos
+    const rbCut = Math.min(6, Math.max(-12, medRB - 10));
+    for (let i = 0; i < rw * rh; i++) {
+      const p = i * 4;
+      if (d[p] - d[p + 2] > rbCut && lum[i] > 85) warm[i] = 1;
+    }
+
+    // 1. Piece-masked, warm-wood-only central-strip 1D profiles (robust against slight residual tilt)
+    const hProf = new Float32Array(rh);
+    const vProf = new Float32Array(rw);
+    const hx0 = Math.floor(rw * 0.20), hx1 = Math.floor(rw * 0.80);
+    for (let y = 3; y < rh - 3; y++) {
+      let acc = 0, cnt = 0;
+      for (let x = hx0; x < hx1; x++) {
+        const i = y * rw + x;
+        if (isPiecePx[i] || isPiecePx[i - 3 * rw] || isPiecePx[i + 3 * rw]) continue;
+        if (!warm[i - 3 * rw] || !warm[i + 3 * rw]) continue;
+        cnt++;
+        const diff = bg - lum[i];
+        if (diff > 16 && diff < 175) {
+          const lap = (lum[i - 3 * rw] + lum[i + 3 * rw]) * 0.5 - lum[i];
+          if (lap > 7) acc += Math.min(lap, 45);
+        }
+      }
+      hProf[y] = acc / Math.max(30, cnt);
+    }
+
+    const vy0 = Math.floor(rh * 0.18), vy1 = Math.floor(rh * 0.82);
+    for (let x = 3; x < rw - 3; x++) {
+      let acc = 0, cnt = 0;
+      for (let y = vy0; y < vy1; y++) {
+        const i = y * rw + x;
+        if (isPiecePx[i] || isPiecePx[i - 3] || isPiecePx[i + 3]) continue;
+        if (!warm[i - 3] || !warm[i + 3]) continue;
+        cnt++;
+        const diff = bg - lum[i];
+        if (diff > 16 && diff < 175) {
+          const lap = (lum[i - 3] + lum[i + 3]) * 0.5 - lum[i];
+          if (lap > 7) acc += Math.min(lap, 45);
+        }
+      }
+      vProf[x] = acc / Math.max(30, cnt);
+    }
+
+    const smooth3 = (arr) => {
+      const out = new Float32Array(arr.length);
+      for (let i = 1; i < arr.length - 1; i++) out[i] = (arr[i - 1] + 2 * arr[i] + arr[i + 1]) * 0.25;
+      return out;
+    };
+    const hSm = smooth3(hProf);
+    const vSm = smooth3(vProf);
+
+    // 2. Autocorrelation pitch candidates + top-2 inner-zone phase candidates
+    const topPhasesForStep = (prof, step, maxPhases = 2) => {
+      const n = prof.length;
+      let mx = 0;
+      for (let i = 0; i < n; i++) if (prof[i] > mx) mx = prof[i];
+      if (mx < 1e-4) return [];
+      const capVal = mx * 0.55;
+      const p = new Float32Array(n);
+      for (let i = 0; i < n; i++) p[i] = Math.min(prof[i], capVal);
+      const lo = Math.min(52, Math.floor(n / 6));
+      const hi = Math.max(n - 52, n - Math.floor(n / 6));
+
+      const phScores = [];
+      const maxPh2 = Math.floor(step * 2);
+      for (let ph2 = 0; ph2 < maxPh2; ph2++) {
+        const ph = ph2 * 0.5;
+        let s = 0, cnt = 0;
+        for (let pos = ph; pos < hi; pos += step) {
+          if (pos >= lo) { s += p[Math.round(pos)]; cnt++; }
+        }
+        phScores.push([s / Math.max(1, cnt), ph]);
+      }
+      phScores.sort((a, b) => b[0] - a[0]);
+
+      const picked = [];
+      for (const [sc, ph] of phScores) {
+        if (picked.every(([, q]) => Math.min(Math.abs(ph - q), step - Math.abs(ph - q)) >= 5.0)) {
+          picked.push([sc, ph]);
+          if (picked.length >= maxPhases) break;
+        }
+      }
+      const out = [];
+      for (const [sc0, ph0] of picked) {
+        let bestSc = sc0, bestSt = step, bestPh = ph0;
+        for (let ds = -4; ds <= 4; ds++) {
+          const st2 = step + ds * 0.2;
+          for (let dp = -2; dp <= 2; dp++) {
+            const ph2 = ((ph0 + dp * 0.5) % st2 + st2) % st2;
+            let s = 0, cnt = 0;
+            for (let pos = ph2; pos < hi; pos += st2) {
+              if (pos >= lo) { s += p[Math.round(pos)]; cnt++; }
+            }
+            const sc = s / Math.max(1, cnt);
+            if (sc > bestSc) { bestSc = sc; bestSt = st2; bestPh = ph2; }
+          }
+        }
+        out.push([bestSt, bestPh]);
+      }
+      return out;
+    };
+
+    const findTopPitches = (prof, minStep, maxStep, topK = 3) => {
+      const n = prof.length;
+      let mx = 0;
+      for (let i = 0; i < n; i++) if (prof[i] > mx) mx = prof[i];
+      if (mx < 1e-4) return [];
+      const capVal = mx * 0.60;
+      const p = new Float32Array(n);
+      let meanP = 0;
+      for (let i = 0; i < n; i++) { p[i] = Math.min(prof[i], capVal); meanP += p[i]; }
+      meanP /= n;
+      const z = new Float32Array(n);
+      for (let i = 0; i < n; i++) z[i] = Math.max(0, p[i] - meanP * 0.4);
+
+      const scores = [];
+      for (let s2 = Math.floor(minStep * 2); s2 <= Math.ceil(maxStep * 2); s2++) {
+        const step = s2 * 0.5;
+        let acf = 0;
+        for (const [mult, wt] of [[1, 1.0], [2, 0.7], [3, 0.4]]) {
+          const lag = Math.round(step * mult);
+          if (lag >= n - 20) continue;
+          let s = 0;
+          const c = n - lag;
+          for (let i = 0; i < c; i++) s += z[i] * z[i + lag];
+          acf += wt * (s / c);
+        }
+        scores.push([step, acf]);
+      }
+      const peaks = [];
+      for (let i = 1; i < scores.length - 1; i++) {
+        if (scores[i][1] >= scores[i - 1][1] && scores[i][1] >= scores[i + 1][1]) peaks.push(scores[i]);
+      }
+      peaks.sort((a, b) => b[1] - a[1]);
+      const chosen = [];
+      for (const [st, sc] of peaks) {
+        if (chosen.every(([cSt]) => Math.abs(st - cSt) >= 3.0)) {
+          chosen.push([st, sc]);
+          if (chosen.length >= topK) break;
+        }
+      }
+      if (chosen.length === 0 && scores.length > 0) {
+        chosen.push(scores.reduce((a, b) => (b[1] > a[1] ? b : a)));
+      }
+      const out = [];
+      for (const [step] of chosen) out.push(...topPhasesForStep(prof, step, 2));
+      return out;
+    };
+
+    const dedupCands = (list) => {
+      const out = [];
+      for (const [st, ph] of list) {
+        if (out.every(([s2, p2]) => Math.abs(st - s2) > 0.45 || Math.min(Math.abs(ph - p2), st - Math.abs(ph - p2)) > 1.5)) {
+          out.push([st, ph]);
+        }
+      }
+      return out;
+    };
+
+    const rawDy = findTopPitches(hSm, (rh - 2 * pad) * 0.72 / 9, (rh - 2 * pad) * 1.08 / 9, 3);
+    const rawDx = findTopPitches(vSm, (rw - 2 * pad) * 0.72 / 8, (rw - 2 * pad) * 1.08 / 8, 3);
+
+    // Cross-pollinate dx <-> dy using coarse aspect ratio so hidden back-rank lines never break dy
+    const coarseW = 0.5 * (
+      Math.hypot(coarseCorners[1].x - coarseCorners[0].x, coarseCorners[1].y - coarseCorners[0].y) +
+      Math.hypot(coarseCorners[2].x - coarseCorners[3].x, coarseCorners[2].y - coarseCorners[3].y)
+    );
+    const coarseH = 0.5 * (
+      Math.hypot(coarseCorners[3].x - coarseCorners[0].x, coarseCorners[3].y - coarseCorners[0].y) +
+      Math.hypot(coarseCorners[2].x - coarseCorners[1].x, coarseCorners[2].y - coarseCorners[1].y)
+    );
+    const yxScale = (coarseW / Math.max(1, rw - 2 * pad)) / (coarseH / Math.max(1, rh - 2 * pad));
+
+    const dyAll = [...rawDy];
+    const dxAll = [...rawDx];
+    for (const [dxV] of rawDx.slice(0, 4)) {
+      const estDy = dxV * yxScale;
+      if (estDy >= (rh - 2 * pad) * 0.68 / 9 && estDy <= (rh - 2 * pad) * 1.12 / 9) {
+        dyAll.push(...topPhasesForStep(hSm, estDy, 2));
+      }
+    }
+    for (const [dyV] of rawDy.slice(0, 4)) {
+      const estDx = dyV / Math.max(0.5, yxScale);
+      if (estDx >= (rw - 2 * pad) * 0.68 / 8 && estDx <= (rw - 2 * pad) * 1.12 / 8) {
+        dxAll.push(...topPhasesForStep(vSm, estDx, 2));
+      }
+    }
+    const dxCands = dedupCands(dxAll);
+    const dyCands = dedupCands(dyAll);
+    if (dxCands.length === 0 || dyCands.length === 0) return coarseCorners;
+
+    // 3. Structural Landmark Scoring: Both Palace X-Diagonals + River Break
+    const diagSegmentScore = (x1, y1, x2, y2) => {
+      const length = Math.hypot(x2 - x1, y2 - y1);
+      if (length < 20) return 0;
+      const steps = Math.max(24, Math.floor(length));
+      const nx = -(y2 - y1) / length, ny = (x2 - x1) / length;
+      let acc = 0, valid = 0;
+      for (let s = 4; s < steps - 4; s += 2) {
+        const t = s / steps;
+        const x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
+        const ix = Math.round(x), iy = Math.round(y);
+        const px1 = Math.round(x + nx * 3), py1 = Math.round(y + ny * 3);
+        const px2 = Math.round(x - nx * 3), py2 = Math.round(y - ny * 3);
+        if (ix < 3 || ix >= rw - 3 || iy < 3 || iy >= rh - 3) continue;
+        if (px1 < 0 || px1 >= rw || py1 < 0 || py1 >= rh || px2 < 0 || px2 >= rw || py2 < 0 || py2 >= rh) continue;
+        const i0 = iy * rw + ix, i1 = py1 * rw + px1, i2 = py2 * rw + px2;
+        if (isPiecePx[i0] || isPiecePx[i1] || isPiecePx[i2]) continue;
+        if (!warm[i1] || !warm[i2]) continue;
+        valid++;
+        let bestLap = 0;
+        const avgSide = (lum[i1] + lum[i2]) * 0.5;
+        for (let dOff = -1; dOff <= 1; dOff++) {
+          const ox = Math.round(x + nx * dOff), oy = Math.round(y + ny * dOff);
+          if (ox >= 0 && ox < rw && oy >= 0 && oy < rh) {
+            const l = lum[oy * rw + ox];
+            if (bg - l > 12) {
+              const lap = avgSide - l;
+              if (lap > bestLap) bestLap = lap;
+            }
+          }
+        }
+        if (bestLap > 7) acc += Math.min(bestLap, 40);
+      }
+      return valid >= 8 ? (acc / valid) : 0;
+    };
+
+    const vertBandScore = (x, y1, y2) => {
+      const ix = Math.round(x);
+      if (ix < 4 || ix >= rw - 4) return 0;
+      const ya = Math.max(4, Math.round(y1) + 5);
+      const yb = Math.min(rh - 4, Math.round(y2) - 5);
+      let acc = 0, valid = 0;
+      for (let y = ya; y < yb; y += 2) {
+        const i = y * rw + ix;
+        if (isPiecePx[i] || isPiecePx[i - 3] || isPiecePx[i + 3]) continue;
+        if (!warm[i - 3] || !warm[i + 3]) continue;
+        valid++;
+        let bestLap = 0;
+        const avgSide = (lum[i - 3] + lum[i + 3]) * 0.5;
+        for (let dx_ = -1; dx_ <= 1; dx_++) {
+          const l = lum[i + dx_];
+          if (bg - l > 15) {
+            const lap = avgSide - l;
+            if (lap > bestLap) bestLap = lap;
+          }
+        }
+        if (bestLap > 8) acc += Math.min(bestLap, 40);
+      }
+      return valid >= 4 ? (acc / valid) : 0;
+    };
+
+    let bestGrid = null;
+    let bestTotal = -1e9;
+    for (const [dx, xPh] of dxCands) {
+      for (const [dy, yPh] of dyCands) {
+        const ratio = dy / dx;
+        if (ratio < 0.78 || ratio > 1.28) continue;
+
+        const candX0 = [];
+        for (let pos = xPh; pos < rw - 8 * dx + 22; pos += dx) {
+          if (pos >= -18) candX0.push(pos);
+        }
+        const candY0 = [];
+        for (let pos = yPh; pos < rh - 9 * dy + 22; pos += dy) {
+          if (pos >= -18) candY0.push(pos);
+        }
+
+        for (const x0 of candX0) {
+          for (const y0 of candY0) {
+            // Landmark 1: Both Palace X-Diagonals (unique on the entire Xiangqi board!)
+            const pTop = 0.5 * (
+              diagSegmentScore(x0 + 3 * dx, y0, x0 + 5 * dx, y0 + 2 * dy) +
+              diagSegmentScore(x0 + 5 * dx, y0, x0 + 3 * dx, y0 + 2 * dy)
+            );
+            const pBot = 0.5 * (
+              diagSegmentScore(x0 + 3 * dx, y0 + 7 * dy, x0 + 5 * dx, y0 + 9 * dy) +
+              diagSegmentScore(x0 + 5 * dx, y0 + 7 * dy, x0 + 3 * dx, y0 + 9 * dy)
+            );
+            const pNeg = 0.25 * (
+              diagSegmentScore(x0 + 1 * dx, y0, x0 + 3 * dx, y0 + 2 * dy) +
+              diagSegmentScore(x0 + 5 * dx, y0, x0 + 7 * dx, y0 + 2 * dy) +
+              diagSegmentScore(x0 + 3 * dx, y0 + 2 * dy, x0 + 5 * dx, y0 + 4 * dy) +
+              diagSegmentScore(x0 + 3 * dx, y0 + 5 * dy, x0 + 5 * dx, y0 + 7 * dy)
+            );
+            const palaceScore = (pTop + pBot) - pNeg;
+
+            // Landmark 2: River break on inner cols 1..7 at row 4..5
+            let riverV = 0, aboveV = 0, belowV = 0;
+            for (let c = 1; c <= 7; c++) {
+              const cx = x0 + c * dx;
+              riverV += vertBandScore(cx, y0 + 4 * dy, y0 + 5 * dy);
+              aboveV += vertBandScore(cx, y0 + 3 * dy, y0 + 4 * dy);
+              belowV += vertBandScore(cx, y0 + 5 * dy, y0 + 6 * dy);
+            }
+            riverV /= 7; aboveV /= 7; belowV /= 7;
+            const outerRiverV = 0.5 * (
+              vertBandScore(x0, y0 + 4 * dy, y0 + 5 * dy) +
+              vertBandScore(x0 + 8 * dx, y0 + 4 * dy, y0 + 5 * dy)
+            );
+            const riverScore = 0.5 * (aboveV + belowV) - riverV + 0.35 * outerRiverV;
+
+            // Landmark 3: Inner horizontal & vertical grid line support
+            let hSup = 0, vSup = 0;
+            for (let r = 1; r <= 8; r++) {
+              const iy = Math.round(y0 + r * dy);
+              if (iy >= 0 && iy < rh) hSup += hSm[iy];
+            }
+            for (let c = 1; c <= 7; c++) {
+              const ix = Math.round(x0 + c * dx);
+              if (ix >= 0 && ix < rw) vSup += vSm[ix];
+            }
+            hSup /= 8; vSup /= 7;
+
+            const total = 3.0 * palaceScore + 1.5 * riverScore + 0.8 * (hSup + vSup);
+            if (total > bestTotal) {
+              bestTotal = total;
+              bestGrid = { x0, y0, dx, dy };
+            }
+          }
+        }
+      }
+    }
+
+    if (!bestGrid) return coarseCorners;
+    const { x0, y0, dx, dy } = bestGrid;
+
+    // 4. Sub-pixel perspective refinement via 2-half inner-line linear regression
+    const refineAxisHalf = (linesExp, isHoriz, bandStart, bandEnd) => {
+      const pts = [];
+      for (const [k, exp] of linesExp) {
+        let bestPos = exp, bestVal = -1;
+        for (let off = -7; off <= 7; off++) {
+          const pos = Math.round(exp + off);
+          let val = 0;
+          if (isHoriz) {
+            if (pos < 3 || pos >= rh - 3) continue;
+            let acc = 0, cnt = 0;
+            for (let x = bandStart; x < bandEnd; x += 2) {
+              const i = pos * rw + x;
+              if (isPiecePx[i] || isPiecePx[i - 3 * rw] || isPiecePx[i + 3 * rw]) continue;
+              if (!warm[i - 3 * rw] || !warm[i + 3 * rw]) continue;
+              cnt++;
+              if (bg - lum[i] > 15) {
+                const lap = (lum[i - 3 * rw] + lum[i + 3 * rw]) * 0.5 - lum[i];
+                if (lap > 7) acc += Math.min(lap, 45);
+              }
+            }
+            val = acc / Math.max(20, cnt);
+          } else {
+            if (pos < 3 || pos >= rw - 3) continue;
+            let acc = 0, cnt = 0;
+            for (let y = bandStart; y < bandEnd; y += 2) {
+              const i = y * rw + pos;
+              if (isPiecePx[i] || isPiecePx[i - 3] || isPiecePx[i + 3]) continue;
+              if (!warm[i - 3] || !warm[i + 3]) continue;
+              cnt++;
+              if (bg - lum[i] > 15) {
+                const lap = (lum[i - 3] + lum[i + 3]) * 0.5 - lum[i];
+                if (lap > 7) acc += Math.min(lap, 45);
+              }
+            }
+            val = acc / Math.max(20, cnt);
+          }
+          if (val > bestVal) { bestVal = val; bestPos = pos; }
+        }
+        if (bestVal > 1.2) pts.push([k, bestPos]);
+      }
+      if (pts.length < 3) {
+        const step = linesExp[1][1] - linesExp[0][1];
+        return [linesExp[0][1] - linesExp[0][0] * step, step];
+      }
+      let mk = 0, mp = 0;
+      for (const [k, p] of pts) { mk += k; mp += p; }
+      mk /= pts.length; mp /= pts.length;
+      let num = 0, den = 0;
+      for (const [k, p] of pts) { num += (k - mk) * (p - mp); den += (k - mk) * (k - mk); }
+      const b = den > 1e-6 ? num / den : (linesExp[1][1] - linesExp[0][1]);
+      const a = mp - b * mk;
+      return [a, b];
+    };
+
+    const inRows = [];
+    for (let r = 1; r <= 8; r++) inRows.push([r, y0 + r * dy]);
+    const inCols = [];
+    for (let c = 1; c <= 7; c++) inCols.push([c, x0 + c * dx]);
+
+    const xmL0 = Math.max(4, Math.floor(x0 + 0.3 * dx)), xmL1 = Math.min(rw - 4, Math.floor(x0 + 3.8 * dx));
+    const xmR0 = Math.max(4, Math.floor(x0 + 4.2 * dx)), xmR1 = Math.min(rw - 4, Math.floor(x0 + 7.7 * dx));
+    const ymT0 = Math.max(4, Math.floor(y0 + 0.3 * dy)), ymT1 = Math.min(rh - 4, Math.floor(y0 + 4.0 * dy));
+    const ymB0 = Math.max(4, Math.floor(y0 + 5.0 * dy)), ymB1 = Math.min(rh - 4, Math.floor(y0 + 8.7 * dy));
+
+    const [aYL, bYL] = refineAxisHalf(inRows, true, xmL0, xmL1);
+    const [aYR, bYR] = refineAxisHalf(inRows, true, xmR0, xmR1);
+    const [aXT, bXT] = refineAxisHalf(inCols, false, ymT0, ymT1);
+    const [aXB, bXB] = refineAxisHalf(inCols, false, ymB0, ymB1);
+
+    const intersect = (p1, p2, p3, p4) => {
+      const den = (p1.x - p2.x) * (p3.y - p4.y) - (p1.y - p2.y) * (p3.x - p4.x);
+      if (Math.abs(den) < 1e-6) return p1;
+      const a = p1.x * p2.y - p1.y * p2.x;
+      const b = p3.x * p4.y - p3.y * p4.x;
+      return {
+        x: (a * (p3.x - p4.x) - (p1.x - p2.x) * b) / den,
+        y: (a * (p3.y - p4.y) - (p1.y - p2.y) * b) / den,
+      };
+    };
+
+    const xmL = 0.5 * (xmL0 + xmL1), xmR = 0.5 * (xmR0 + xmR1);
+    const ymT = 0.5 * (ymT0 + ymT1), ymB = 0.5 * (ymB0 + ymB1);
+    const cTL = intersect({ x: xmL, y: aYL }, { x: xmR, y: aYR }, { x: aXT, y: ymT }, { x: aXB, y: ymB });
+    const cTR = intersect({ x: xmL, y: aYL }, { x: xmR, y: aYR }, { x: aXT + 8 * bXT, y: ymT }, { x: aXB + 8 * bXB, y: ymB });
+    const cBR = intersect({ x: xmL, y: aYL + 9 * bYL }, { x: xmR, y: aYR + 9 * bYR }, { x: aXT + 8 * bXT, y: ymT }, { x: aXB + 8 * bXB, y: ymB });
+    const cBL = intersect({ x: xmL, y: aYL + 9 * bYL }, { x: xmR, y: aYR + 9 * bYR }, { x: aXT, y: ymT }, { x: aXB, y: ymB });
+
+    const HtoSrc = computeHomography(dst, coarseCorners);
+    if (!HtoSrc) return coarseCorners;
+    return [
+      applyHomography(HtoSrc, cTL.x, cTL.y),
+      applyHomography(HtoSrc, cTR.x, cTR.y),
+      applyHomography(HtoSrc, cBR.x, cBR.y),
+      applyHomography(HtoSrc, cBL.x, cBL.y),
+    ];
+  }
+
+  // =========================================================================
+  // Glyph Template Generation & Feature Extraction (32x32 Chamfer + 4x4 Grid)
+  // =========================================================================
+  const GLYPH_SIZE = 32;
+
+  function computeDistTransform(bin32) {
+    // 2-pass Chamfer 3-4 distance transform on 32x32 binary glyph
+    const S = GLYPH_SIZE;
+    const dt = new Float32Array(S * S);
+    for (let i = 0; i < S * S; i++) dt[i] = bin32[i] > 0.35 ? 0 : 999;
+
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const idx = y * S + x;
+        let v = dt[idx];
+        if (v === 0) continue;
+        if (x > 0) v = Math.min(v, dt[idx - 1] + 1.0);
+        if (y > 0) v = Math.min(v, dt[idx - S] + 1.0);
+        if (x > 0 && y > 0) v = Math.min(v, dt[idx - S - 1] + 1.414);
+        if (x < S - 1 && y > 0) v = Math.min(v, dt[idx - S + 1] + 1.414);
+        dt[idx] = v;
+      }
+    }
+    for (let y = S - 1; y >= 0; y--) {
+      for (let x = S - 1; x >= 0; x--) {
+        const idx = y * S + x;
+        let v = dt[idx];
+        if (v === 0) continue;
+        if (x < S - 1) v = Math.min(v, dt[idx + 1] + 1.0);
+        if (y < S - 1) v = Math.min(v, dt[idx + S] + 1.0);
+        if (x < S - 1 && y < S - 1) v = Math.min(v, dt[idx + S + 1] + 1.414);
+        if (x > 0 && y < S - 1) v = Math.min(v, dt[idx + S - 1] + 1.414);
+        dt[idx] = v;
+      }
+    }
+    return dt;
+  }
+
+  function normalizeBinaryGlyph(bin, w, h) {
+    // Bounding box of active pixels
+    let minX = w, maxX = -1, minY = h, maxY = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (bin[y * w + x] > 0.5) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY) return null;
+    const bw = maxX - minX + 1;
+    const bh = maxY - minY + 1;
+    if (bw < 6 || bh < 6) return null;
+
+    // Anisotropic (fill-bbox) normalization so calligraphic glyphs (e.g. KaiTi / xiangqi.com)
+    // align stroke-for-stroke with system serif/sans templates (SimSun / YaHei / JhengHei).
+    const pad = 2;
+    const avail = GLYPH_SIZE - pad * 2;
+    const scX = avail / bw;
+    const scY = avail / bh;
+
+    const raw = new Float32Array(GLYPH_SIZE * GLYPH_SIZE);
+    for (let y = 0; y < GLYPH_SIZE; y++) {
+      for (let x = 0; x < GLYPH_SIZE; x++) {
+        const sx = (x - pad) / scX + minX;
+        const sy = (y - pad) / scY + minY;
+        if (sx < minX || sy < minY || sx > maxX || sy > maxY) continue;
+        // Bilinear sample from bin
+        const x0 = Math.floor(sx), y0 = Math.floor(sy);
+        const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+        const fx = sx - x0, fy = sy - y0;
+        const v = bin[y0 * w + x0] * (1 - fx) * (1 - fy)
+                + bin[y0 * w + x1] * fx * (1 - fy)
+                + bin[y1 * w + x0] * (1 - fx) * fy
+                + bin[y1 * w + x1] * fx * fy;
+        raw[y * GLYPH_SIZE + x] = v;
+      }
+    }
+
+    const dt = computeDistTransform(raw);
+    const ptsList = [];
+    const grid4 = new Float32Array(16);
+    for (let y = 0; y < GLYPH_SIZE; y++) {
+      const gy = y >> 3;
+      for (let x = 0; x < GLYPH_SIZE; x++) {
+        const idx = y * GLYPH_SIZE + x;
+        const v = raw[idx];
+        if (v > 0.35) ptsList.push(idx);
+        grid4[gy * 4 + (x >> 3)] += v;
+      }
+    }
+    const pts = Int16Array.from(ptsList);
+    return { raw, dt, pts, grid4, aspect: bw / bh };
+  }
+
+  function renderCharTemplate(ch, fontFamily) {
+    const size = 96;
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 66px ${fontFamily}`;
+    ctx.fillText(ch, size / 2, size / 2 + 2);
+    const d = ctx.getImageData(0, 0, size, size).data;
+    const bin = new Float32Array(size * size);
+    for (let i = 0; i < size * size; i++) {
+      bin[i] = d[i * 4] > 110 ? 1 : 0;
+    }
+    return normalizeBinaryGlyph(bin, size, size);
+  }
+
+  function buildTemplates() {
+    state.templates = { red: [], black: [] };
+    const addColor = (color, codes) => {
+      for (const code of codes) {
+        const info = PIECE_INFO[code];
+        for (const ch of info.alts) {
+          for (const font of TEMPLATE_FONTS) {
+            const vec = renderCharTemplate(ch, font);
+            if (!vec) continue;
+            // Weight primary glyph higher than alternate/cross-script forms
+            const penalty = ch === info.glyph ? 1.0 : 0.94;
+            state.templates[color].push({
+              code, glyph: ch, raw: vec.raw, dt: vec.dt, pts: vec.pts,
+              grid4: vec.grid4, aspect: vec.aspect, penalty,
+            });
+          }
+        }
+      }
+    };
+    addColor('red', RED_CODES);
+    addColor('black', BLACK_CODES);
+
+    el.glyphFontInfo.textContent =
+      `Loaded ${state.templates.red.length + state.templates.black.length} glyph templates across ${TEMPLATE_FONTS.length} CJK font styles (RMS Chamfer + 4×4 density).`;
+  }
+
+  function rmsChamferSim(ga, gb) {
+    // Symmetric RMS Chamfer similarity with +-1px shift tolerance:
+    // Tolerates 1-2px font/calligraphy shifts while heavily penalizing missing/extra radicals.
+    const S = GLYPH_SIZE;
+    const ptsA = ga.pts, ptsB = gb.pts;
+    const dtA = ga.dt, dtB = gb.dt;
+    const nA = ptsA.length, nB = ptsB.length;
+    if (nA === 0 || nB === 0) return 0;
+
+    let bestDist = 999;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        let dAB = 0;
+        for (let i = 0; i < nA; i++) {
+          const idx = ptsA[i];
+          const x = (idx & 31) + dx;
+          const y = (idx >> 5) + dy;
+          let d = (x >= 0 && x < S && y >= 0 && y < S) ? dtB[(y << 5) | x] : 5.0;
+          if (d > 8.0) d = 8.0;
+          dAB += d * d;
+        }
+        let dBA = 0;
+        for (let i = 0; i < nB; i++) {
+          const idx = ptsB[i];
+          const x = (idx & 31) - dx;
+          const y = (idx >> 5) - dy;
+          let d = (x >= 0 && x < S && y >= 0 && y < S) ? dtA[(y << 5) | x] : 5.0;
+          if (d > 8.0) d = 8.0;
+          dBA += d * d;
+        }
+        const rms = 0.5 * (Math.sqrt(dAB / nA) + Math.sqrt(dBA / nB));
+        if (rms < bestDist) bestDist = rms;
+      }
+    }
+    return Math.exp(-bestDist * 0.42);
+  }
+
+  function corr16(a, b) {
+    let sa = 0, sb = 0;
+    for (let i = 0; i < 16; i++) { sa += a[i]; sb += b[i]; }
+    const ma = sa / 16, mb = sb / 16;
+    let dot = 0, na = 0, nb = 0;
+    for (let i = 0; i < 16; i++) {
+      const va = a[i] - ma, vb = b[i] - mb;
+      dot += va * vb; na += va * va; nb += vb * vb;
+    }
+    const den = Math.sqrt(na * nb);
+    return den > 1e-6 ? dot / den : 0;
+  }
+
+  function scoreGlyphAllCodes(vec, color) {
+    const candidates = state.templates[color];
+    const bestByCode = {};
+    for (const tpl of candidates) {
+      const cs = rmsChamferSim(vec, tpl);
+      const g4 = Math.max(0, corr16(vec.grid4, tpl.grid4));
+      const score = (0.78 * cs + 0.22 * g4) * (tpl.penalty || 1.0);
+
+      if (bestByCode[tpl.code] === undefined || score > bestByCode[tpl.code]) {
+        bestByCode[tpl.code] = score;
+      }
+    }
+    return bestByCode;
+  }
+
+  function matchGlyph(vec, color) {
+    const bestByCode = scoreGlyphAllCodes(vec, color);
+    const sorted = Object.entries(bestByCode).sort((a, b) => b[1] - a[1]);
+    const [topCode, topScore] = sorted[0] || [color === 'red' ? 'P' : 'p', 0];
+    const secondScore = sorted[1] ? sorted[1][1] : 0;
+    const margin = topScore - secondScore;
+    return { code: topCode, score: topScore, margin, scores: bestByCode };
+  }
+
+  // =========================================================================
+  // Piece Color Detection & Glyph Extraction on Warped Board
+  // =========================================================================
+  function sampleBoardMedianColor(imgData, w, h) {
+    const rs = [], gs = [], bs = [];
+    // Sample grid cell interiors away from exact intersections
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 8; c++) {
+        const x = Math.round(MARGIN + c * CELL + CELL * 0.5);
+        const y = Math.round(MARGIN + r * CELL + CELL * 0.5);
+        const idx = (y * w + x) * 4;
+        rs.push(imgData[idx]);
+        gs.push(imgData[idx + 1]);
+        bs.push(imgData[idx + 2]);
+      }
+    }
+    rs.sort((a, b) => a - b);
+    gs.sort((a, b) => a - b);
+    bs.sort((a, b) => a - b);
+    const m = rs.length >> 1;
+    return { r: rs[m], g: gs[m], b: bs[m], l: 0.299 * rs[m] + 0.587 * gs[m] + 0.114 * bs[m] };
+  }
+
+  function detectCellPieceColor(imgData, w, h, cx, cy, boardBg) {
+    // Check circular disc around (cx, cy) at multiple radii (20..39 px).
+    // Empty squares with a small red move-marker dot won't trigger a solid filled disc!
+    let total = 0, redCount = 0, blackCount = 0;
+    let sumL = 0, whiteCount = 0;
+
+    for (let dy = -38; dy <= 38; dy += 2) {
+      for (let dx = -38; dx <= 38; dx += 2) {
+        const dist2 = dx * dx + dy * dy;
+        if (dist2 > 38 * 38 || dist2 < 6 * 6) continue;
+        const x = Math.round(cx + dx), y = Math.round(cy + dy);
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const idx = (y * w + x) * 4;
+        const r = imgData[idx], g = imgData[idx + 1], b = imgData[idx + 2];
+        const l = 0.299 * r + 0.587 * g + 0.114 * b;
+        sumL += l;
+        total++;
+
+        // Strong red piece disc pixel (not wood, not white glyph)
+        if (r - g > 42 && r - b > 42 && r > 90) {
+          redCount++;
+        }
+        // Strong dark black piece disc pixel (much darker than wood board)
+        if (l < Math.min(100, boardBg.l - 75) && Math.abs(r - g) < 40 && Math.abs(g - b) < 40) {
+          blackCount++;
+        }
+        // Bright white pixel (glyph + white inner ring)
+        if (l > Math.min(195, boardBg.l + 10) && Math.max(r, g, b) - Math.min(r, g, b) < 45) {
+          whiteCount++;
+        }
+      }
+    }
+
+    const redFrac = redCount / total;
+    const blackFrac = blackCount / total;
+    const whiteFrac = whiteCount / total;
+
+    if (redFrac > 0.35 && redFrac > blackFrac) return 'red';
+    if (blackFrac > 0.32 && blackFrac > redFrac) return 'black';
+    // Fallback if lighting washed out colors slightly — require whiteFrac < 0.45 so bright empty
+    // wood squares (wf ~ 0.70) or small orange last-move dots (rf ~ 0.22) never false-trigger!
+    if (whiteFrac > 0.12 && whiteFrac < 0.45 && redFrac > 0.28 && redFrac > blackFrac) return 'red';
+    if (whiteFrac > 0.12 && whiteFrac < 0.45 && blackFrac > 0.24 && blackFrac > redFrac) return 'black';
+    return null;
+  }
+
+  function removeRimComponents(bin, size, R) {
+    // Drop connected components that lie entirely along the circular extraction rim
+    // (i.e. leaked arcs of the piece's decorative white inner ring) so they can never
+    // stretch the character's bounding box during normalization.
+    const vis = new Uint8Array(size * size);
+    const out = Float32Array.from(bin);
+    const stack = [];
+    for (let j = 0; j < size; j++) {
+      for (let i = 0; i < size; i++) {
+        const idx = j * size + i;
+        if (bin[idx] < 0.5 || vis[idx]) continue;
+        stack.length = 0;
+        stack.push(idx);
+        vis[idx] = 1;
+        const comp = [];
+        let rimCnt = 0, innerCnt = 0;
+        while (stack.length > 0) {
+          const cur = stack.pop();
+          comp.push(cur);
+          const cx = cur % size;
+          const cy = (cur / size) | 0;
+          const dist = Math.hypot(cx - R, cy - R);
+          if (dist >= R - 5.5) rimCnt++;
+          if (dist <= R - 9) innerCnt++;
+          if (cx > 0 && bin[cur - 1] > 0.5 && !vis[cur - 1]) { vis[cur - 1] = 1; stack.push(cur - 1); }
+          if (cx < size - 1 && bin[cur + 1] > 0.5 && !vis[cur + 1]) { vis[cur + 1] = 1; stack.push(cur + 1); }
+          if (cy > 0 && bin[cur - size] > 0.5 && !vis[cur - size]) { vis[cur - size] = 1; stack.push(cur - size); }
+          if (cy < size - 1 && bin[cur + size] > 0.5 && !vis[cur + size]) { vis[cur + size] = 1; stack.push(cur + size); }
+        }
+        if (innerCnt === 0 && rimCnt > 0) {
+          for (let k = 0; k < comp.length; k++) out[comp[k]] = 0;
+        }
+      }
+    }
+    return out;
+  }
+
+  function recenterDisc(imgData, w, h, cx, cy, color, boardBg) {
+    // Re-center on the actual circular Red/Black disc centroid within +-14px
+    // so the glyph crop mask stays centered even if a grid intersection is off by a few px.
+    let sx = 0, sy = 0, cnt = 0;
+    const darkCut = Math.min(95, boardBg.l - 75);
+    for (let dy = -44; dy <= 44; dy += 2) {
+      for (let dx = -44; dx <= 44; dx += 2) {
+        if (dx * dx + dy * dy > 44 * 44) continue;
+        const x = Math.round(cx + dx), y = Math.round(cy + dy);
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const p = (y * w + x) * 4;
+        const r = imgData[p], g = imgData[p + 1], b = imgData[p + 2];
+        const l = 0.299 * r + 0.587 * g + 0.114 * b;
+        const isDisc = color === 'red'
+          ? (r - g > 40 && r - b > 40 && r > 85)
+          : (l < darkCut && Math.abs(r - g) < 40 && Math.abs(g - b) < 40);
+        if (isDisc) { sx += x; sy += y; cnt++; }
+      }
+    }
+    if (cnt > 60) {
+      const ncx = sx / cnt, ncy = sy / cnt;
+      if (Math.hypot(ncx - cx, ncy - cy) <= 14) return { x: ncx, y: ncy };
+    }
+    return { x: cx, y: cy };
+  }
+
+  function extractGlyphFromCell(imgData, w, h, cx, cy, color, boardBg) {
+    const center = recenterDisc(imgData, w, h, cx, cy, color, boardBg);
+    cx = center.x;
+    cy = center.y;
+    // Crop square around recentered disc covering ONLY the inner glyph
+    const R = 32;
+    const size = R * 2 + 1;
+    const scores = new Float32Array(size * size);
+    const inside = new Uint8Array(size * size);
+    const vals = [];
+
+    for (let j = 0; j < size; j++) {
+      const dy = j - R;
+      for (let i = 0; i < size; i++) {
+        const dx = i - R;
+        const idxLocal = j * size + i;
+        if (dx * dx + dy * dy > R * R) continue;
+        const x = Math.round(cx + dx), y = Math.round(cy + dy);
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const p = (y * w + x) * 4;
+        const r = imgData[p], g = imgData[p + 1], b = imgData[p + 2];
+
+        // "Whiteness / glyph contrast" relative to disc color.
+        // Using channel min suppresses saturated overlays (green arrows, teal !! badges, orange rings, yellow ?!)
+        // while keeping pure white Chinese character strokes bright!
+        let v;
+        if (color === 'red') {
+          v = Math.min(g, b);
+        } else {
+          v = Math.min(r, g, b);
+        }
+        scores[idxLocal] = v;
+        inside[idxLocal] = 1;
+        vals.push(v);
+      }
+    }
+
+    if (vals.length < 100) return null;
+    vals.sort((a, b) => a - b);
+    const pLow = vals[Math.floor(vals.length * 0.25)];
+    const pHigh = vals[Math.floor(vals.length * 0.96)];
+    const contrast = pHigh - pLow;
+    if (contrast < 25) return null;
+    const thresh = pLow + contrast * 0.52;
+
+    const bin = new Float32Array(size * size);
+    for (let i = 0; i < size * size; i++) {
+      if (inside[i] && scores[i] >= thresh) bin[i] = 1;
+    }
+
+    // Remove tiny isolated 1-2px noise
+    const cleaned = new Float32Array(size * size);
+    for (let j = 1; j < size - 1; j++) {
+      for (let i = 1; i < size - 1; i++) {
+        const idx = j * size + i;
+        if (!bin[idx]) continue;
+        let nb = 0;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            nb += bin[(j + oy) * size + (i + ox)];
+          }
+        }
+        if (nb >= 3) cleaned[idx] = 1;
+      }
+    }
+
+    // Strip any leaked circular white inner-ring arcs before bounding-box normalization
+    const glyphOnly = removeRimComponents(cleaned, size, R);
+    return normalizeBinaryGlyph(glyphOnly, size, size);
+  }
+
+  // =========================================================================
+  // Xiangqi Legality Guard (Legal Squares & Piece Count Caps)
+  // =========================================================================
+  const MAX_PIECE_COUNT = { K: 1, A: 2, B: 2, N: 2, R: 2, C: 2, P: 5 };
+
+  function isLegalXiangqiSquare(code, r, c) {
+    // Standard orientation: Black at top (r 0..4), Red at bottom (r 5..9)
+    const upper = code.toUpperCase();
+    const isRed = code === upper;
+    // Mirror row so Red plays from bottom (r 5..9) -> normalize to ownSide row 0..9 (0 = own back rank)
+    const ownR = isRed ? (9 - r) : r;
+    if (upper === 'K') return ownR <= 2 && c >= 3 && c <= 5;
+    if (upper === 'A') {
+      return (ownR === 0 && (c === 3 || c === 5))
+          || (ownR === 1 && c === 4)
+          || (ownR === 2 && (c === 3 || c === 5));
+    }
+    if (upper === 'B') {
+      return (ownR === 0 && (c === 2 || c === 6))
+          || (ownR === 2 && (c === 0 || c === 4 || c === 8))
+          || (ownR === 4 && (c === 2 || c === 6));
+    }
+    if (upper === 'P') {
+      if (ownR < 3) return false;
+      if (ownR <= 4) return (c % 2 === 0);
+      return true;
+    }
+    return true; // R, N, C can occupy any square
+  }
+
+  function resolveColorAssignments(items, color, enforceRules) {
+    // items: [{ r, c, scores, glyph32, color }] in standard orientation (Black top, Red bottom)
+    const codes = color === 'red' ? RED_CODES : BLACK_CODES;
+    const counts = {};
+    for (const code of codes) counts[code] = 0;
+
+    // Build filtered candidate list for each item
+    const prepared = items.map((it) => {
+      let cands = codes.map((code) => ({
+        code,
+        score: it.scores[code] ?? 0,
+        legal: isLegalXiangqiSquare(code, it.r, it.c),
+      }));
+      if (enforceRules) {
+        const legalCands = cands.filter(x => x.legal);
+        if (legalCands.length > 0) cands = legalCands;
+      }
+      cands.sort((a, b) => b.score - a.score);
+      const margin = cands.length > 1 ? (cands[0].score - cands[1].score) : cands[0].score;
+      return { it, cands, margin, assigned: null };
+    });
+
+    // Assign most confident items first so piece-count caps displace lower-confidence clashes
+    const order = prepared.slice().sort((a, b) => b.margin - a.margin);
+    for (const entry of order) {
+      let chosen = entry.cands[0];
+      if (enforceRules) {
+        for (const cand of entry.cands) {
+          const cap = MAX_PIECE_COUNT[cand.code.toUpperCase()];
+          if (counts[cand.code] < cap) { chosen = cand; break; }
+        }
+      }
+      entry.assigned = chosen;
+      counts[chosen.code]++;
+    }
+
+    // If enforceRules is on and a King is missing while a piece sits in the palace,
+    // promote the palace piece with the smallest score sacrifice to King (if score is reasonable)
+    const kingCode = color === 'red' ? 'K' : 'k';
+    if (enforceRules && counts[kingCode] === 0) {
+      let bestSwap = null, bestLoss = Infinity;
+      for (const entry of prepared) {
+        if (!isLegalXiangqiSquare(kingCode, entry.it.r, entry.it.c)) continue;
+        const kCand = entry.cands.find(x => x.code === kingCode);
+        if (!kCand) continue;
+        const loss = entry.assigned.score - kCand.score;
+        if (loss < bestLoss && kCand.score >= 0.45) {
+          bestLoss = loss;
+          bestSwap = { entry, kCand };
+        }
+      }
+      if (bestSwap && bestLoss < 0.14) {
+        bestSwap.entry.assigned = bestSwap.kCand;
+      }
+    }
+
+    return prepared.map((entry) => {
+      const top = entry.assigned;
+      const alt = entry.cands.find(x => x.code !== top.code);
+      const margin = alt ? (top.score - alt.score) : top.score;
+      return { r: entry.it.r, c: entry.it.c, code: top.code, score: top.score, margin, glyph32: entry.it.glyph32, color };
+    });
+  }
+
+  // =========================================================================
+  // Main Parse Pipeline
+  // =========================================================================
+  function parseBoardFromSource() {
+    if (!state.sourceImg || !state.corners) return;
+
+    const dstCorners = [
+      { x: MARGIN, y: MARGIN },
+      { x: WARP_W - MARGIN, y: MARGIN },
+      { x: WARP_W - MARGIN, y: WARP_H - MARGIN },
+      { x: MARGIN, y: WARP_H - MARGIN },
+    ];
+    const warped = warpPerspective(getOffscreenSource(), state.corners, WARP_W, WARP_H, dstCorners);
+    state.lastWarpedCanvas = warped;
+
+    const wCtx = warped.getContext('2d', { willReadFrequently: true });
+    const imgData = wCtx.getImageData(0, 0, WARP_W, WARP_H).data;
+    const boardBg = sampleBoardMedianColor(imgData, WARP_W, WARP_H);
+
+    // 1. Detect all pieces & compute full score vectors in raw warped coordinates
+    const detected = [];
+    let redRowSum = 0, redN = 0, blackRowSum = 0, blackN = 0;
+    let redKingRow = null, blackKingRow = null;
+
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 9; c++) {
+        const cx = MARGIN + c * CELL;
+        const cy = MARGIN + r * CELL;
+        const color = detectCellPieceColor(imgData, WARP_W, WARP_H, cx, cy, boardBg);
+        if (!color) continue;
+
+        const glyphVec = extractGlyphFromCell(imgData, WARP_W, WARP_H, cx, cy, color, boardBg);
+        let m;
+        if (glyphVec) {
+          m = matchGlyph(glyphVec, color);
+        } else {
+          const fallback = color === 'red' ? 'P' : 'p';
+          m = { code: fallback, score: 0, margin: 0, scores: { [fallback]: 0 } };
+        }
+
+        detected.push({ r, c, color, glyph32: glyphVec, scores: m.scores, rawCode: m.code });
+        if (color === 'red') { redRowSum += r; redN++; }
+        else { blackRowSum += r; blackN++; }
+        if (m.code === 'K') redKingRow = r;
+        if (m.code === 'k') blackKingRow = r;
+      }
+    }
+
+    // 2. Auto-detect orientation (Black should be on top in standard FEN)
+    let isFlipped = false;
+    if (redKingRow !== null && blackKingRow !== null) {
+      isFlipped = redKingRow < blackKingRow;
+    } else if (redN > 0 && blackN > 0) {
+      isFlipped = (redRowSum / redN) < (blackRowSum / blackN);
+    }
+    state.flippedOnParse = isFlipped;
+
+    // 3. Transform piece coordinates into standard FEN orientation and resolve assignments
+    const enforceRules = el.chkEnforceRules.checked;
+    const orientedRed = [];
+    const orientedBlack = [];
+    for (const d of detected) {
+      const nr = isFlipped ? 9 - d.r : d.r;
+      const nc = isFlipped ? 8 - d.c : d.c;
+      const item = { r: nr, c: nc, scores: d.scores, glyph32: d.glyph32, color: d.color };
+      if (d.color === 'red') orientedRed.push(item);
+      else orientedBlack.push(item);
+    }
+
+    const resolved = [
+      ...resolveColorAssignments(orientedRed, 'red', enforceRules),
+      ...resolveColorAssignments(orientedBlack, 'black', enforceRules),
+    ];
+
+    // Preserve screenshot visual orientation (if Red is on top in the screenshot, keep Red on top!)
+    state.displayFlipped = isFlipped;
+    state.board = emptyBoard();
+    state.confidence = emptyBoard();
+    state.selected = null;
+    state.legalMoves = [];
+    state.lastMove = null;
+    let totalPieces = resolved.length, lowConfCount = 0;
+
+    for (const p of resolved) {
+      const dr = isFlipped ? 9 - p.r : p.r;
+      const dc = isFlipped ? 8 - p.c : p.c;
+      const isLow = p.score < 0.56 || p.margin < 0.015;
+      if (isLow) lowConfCount++;
+      state.board[dr][dc] = p.code;
+      state.confidence[dr][dc] = {
+        level: isLow ? 'low' : 'high',
+        score: p.score,
+        margin: p.margin,
+        glyph32: p.glyph32,
+        color: p.color,
+      };
+    }
+
+    // 4. Draw debug overlay on warped preview canvas (in raw warped coords)
+    const dispCtx = el.warpedCanvas.getContext('2d');
+    dispCtx.drawImage(warped, 0, 0);
+    for (const p of resolved) {
+      const rr = isFlipped ? 9 - p.r : p.r;
+      const rc = isFlipped ? 8 - p.c : p.c;
+      const conf = state.confidence[rr][rc];
+      const cx = MARGIN + rc * CELL, cy = MARGIN + rr * CELL;
+      dispCtx.beginPath();
+      dispCtx.arc(cx, cy, 42, 0, Math.PI * 2);
+      dispCtx.lineWidth = conf.level === 'low' ? 6 : 4;
+      dispCtx.strokeStyle = conf.level === 'low' ? '#f5b02e' : '#3fb950';
+      dispCtx.stroke();
+    }
+
+    renderBoard();
+    updateFenFromBoard();
+    resetPlayHistory('Screenshot FEN');
+
+    const badges = [
+      { text: `${totalPieces} pieces`, kind: totalPieces > 0 ? 'ok' : 'warn' },
+    ];
+    if (lowConfCount > 0) badges.push({ text: `${lowConfCount} uncertain`, kind: 'warn' });
+    if (isFlipped) badges.push({ text: 'Red on top (preserved)', kind: 'ok' });
+
+    setStatus(
+      totalPieces > 0
+        ? 'Parsed! Review any yellow "?" pieces and copy the FEN.'
+        : 'No pieces found. Drag the 4 corner handles onto the outer grid intersections.',
+      badges
+    );
+
+    // Update collapsed Source Image header summary
+    if (el.sourceSummaryPill) {
+      if (totalPieces > 0) {
+        el.sourceSummaryPill.textContent = lowConfCount > 0 ? `${totalPieces} pieces (${lowConfCount} ?)` : `${totalPieces} pieces`;
+        el.sourceSummaryPill.className = 'pill ' + (lowConfCount > 0 ? 'warn' : 'ok');
+      } else {
+        el.sourceSummaryPill.textContent = '0 pieces — expand to adjust';
+        el.sourceSummaryPill.className = 'pill warn';
+      }
+    }
+
+    // Automatically analyze with Pikafish immediately after parsing a screenshot
+    if (el.chkAutoAnalyze.checked && totalPieces > 0 && hasBothKings(state.board)) {
+      clearTimeout(engineState.autoTimer);
+      engineState.autoTimer = setTimeout(() => runPikafishBothSides(), 80);
+    }
+  }
+
+  // =========================================================================
+  // Source Canvas Drawing & Draggable 4-Corner Handles
+  // =========================================================================
+  function getOffscreenSource() {
+    if (state.offscreenSource) return state.offscreenSource;
+    const c = document.createElement('canvas');
+    c.width = state.sourceW; c.height = state.sourceH;
+    c.getContext('2d').drawImage(state.sourceImg, 0, 0, state.sourceW, state.sourceH);
+    state.offscreenSource = c;
+    return c;
+  }
+
+  function drawSourceCanvas() {
+    if (!state.sourceImg) return;
+    const c = el.sourceCanvas;
+    c.width = state.sourceW;
+    c.height = state.sourceH;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(state.sourceImg, 0, 0, state.sourceW, state.sourceH);
+
+    if (!state.corners) return;
+    const pts = state.corners;
+
+    // Darken outside quad slightly
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.rect(0, 0, state.sourceW, state.sourceH);
+    ctx.moveTo(pts[0].x, pts[0].y);
+    ctx.lineTo(pts[3].x, pts[3].y);
+    ctx.lineTo(pts[2].x, pts[2].y);
+    ctx.lineTo(pts[1].x, pts[1].y);
+    ctx.closePath();
+    ctx.fill('evenodd');
+    ctx.restore();
+
+    // Draw projected 9x10 grid preview inside quad
+    const H = computeHomography(
+      [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 9 }, { x: 0, y: 9 }],
+      pts
+    );
+    if (H) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 200, 90, 0.55)';
+      ctx.lineWidth = Math.max(1.5, state.sourceW / 650);
+      for (let r = 0; r <= 9; r++) {
+        const a = applyHomography(H, 0, r);
+        const b = applyHomography(H, 8, r);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      for (let col = 0; col <= 8; col++) {
+        const a = applyHomography(H, col, 0);
+        const b = applyHomography(H, col, 9);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Outer quad border
+    ctx.save();
+    ctx.strokeStyle = '#ff9848';
+    ctx.lineWidth = Math.max(3, state.sourceW / 420);
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    // Corner handles
+    const hr = Math.max(13, state.sourceW / 70);
+    const labels = ['TL', 'TR', 'BR', 'BL'];
+    pts.forEach((p, i) => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, hr, 0, Math.PI * 2);
+      ctx.fillStyle = state.draggingCorner === i ? '#ffb885' : '#d97736';
+      ctx.fill();
+      ctx.lineWidth = Math.max(2.5, hr / 5);
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold ${Math.round(hr * 0.78)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labels[i], p.x, p.y + 0.5);
+    });
+  }
+
+  function clientToCanvasCoords(e) {
+    const rect = el.sourceCanvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (el.sourceCanvas.width / rect.width),
+      y: (clientY - rect.top) * (el.sourceCanvas.height / rect.height),
+    };
+  }
+
+  function onPointerDown(e) {
+    if (!state.corners) return;
+    const pt = clientToCanvasCoords(e);
+    const hitR = Math.max(26, state.sourceW / 32);
+    let best = -1, bestD = hitR;
+    state.corners.forEach((p, i) => {
+      const d = Math.hypot(pt.x - p.x, pt.y - p.y);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    if (best !== -1) {
+      e.preventDefault();
+      state.draggingCorner = best;
+      drawSourceCanvas();
+    }
+  }
+
+  function onPointerMove(e) {
+    if (state.draggingCorner === -1) return;
+    e.preventDefault();
+    const pt = clientToCanvasCoords(e);
+    state.corners[state.draggingCorner] = {
+      x: Math.max(0, Math.min(state.sourceW, pt.x)),
+      y: Math.max(0, Math.min(state.sourceH, pt.y)),
+    };
+    drawSourceCanvas();
+  }
+
+  function onPointerUp() {
+    if (state.draggingCorner === -1) return;
+    state.draggingCorner = -1;
+    drawSourceCanvas();
+    parseBoardFromSource();
+  }
+
+  el.sourceCanvas.addEventListener('mousedown', onPointerDown);
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mouseup', onPointerUp);
+  el.sourceCanvas.addEventListener('touchstart', onPointerDown, { passive: false });
+  window.addEventListener('touchmove', onPointerMove, { passive: false });
+  window.addEventListener('touchend', onPointerUp);
+
+  // =========================================================================
+  // Image Loading (File / Drag&Drop / Clipboard Paste)
+  // =========================================================================
+  function loadImageFile(file) {
+    clearNotice();
+    if (!file) return;
+
+    const isHeic = /\.heic$|\.heif$/i.test(file.name) || /heic|heif/i.test(file.type);
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      // Downscale giant camera photos for snappy processing
+      const maxSide = 1600;
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      state.sourceImg = img;
+      state.sourceW = Math.round(img.naturalWidth * scale);
+      state.sourceH = Math.round(img.naturalHeight * scale);
+      state.offscreenSource = null;
+
+      el.dropPrompt.style.display = 'none';
+      el.sourceCanvas.style.display = 'block';
+      el.btnAutoDetect.disabled = false;
+      el.btnReparse.disabled = false;
+      el.btnToggleWarped.disabled = false;
+
+      setStatus('Detecting board grid...');
+      // Use offscreen copy for corner detection
+      state.corners = autoDetectBoardCorners(getOffscreenSource());
+      drawSourceCanvas();
+      parseBoardFromSource();
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setSourceExpanded(true);
+      if (isHeic) {
+        showNotice(
+          `Your browser cannot decode "${file.name}" (.HEIC/.HEIF) directly. Please convert it to JPG or PNG (or take a screenshot / open in Photos & Save As JPG), then drop it here.`,
+          true
+        );
+      } else {
+        showNotice(`Could not load "${file.name}". Please try a JPG, PNG, or WebP image.`, true);
+      }
+      setStatus('Image load failed.');
+    };
+
+    img.src = url;
+  }
+
+  // Config Modal
+  function setConfigOpen(open) {
+    el.configModal.classList.toggle('open', open);
+  }
+  el.btnConfig.addEventListener('click', () => setConfigOpen(true));
+  el.btnCloseConfig.addEventListener('click', () => setConfigOpen(false));
+  el.btnDoneConfig.addEventListener('click', () => setConfigOpen(false));
+  el.configModal.addEventListener('click', (e) => {
+    if (e.target === el.configModal) setConfigOpen(false);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (el.configModal.classList.contains('open')) {
+        setConfigOpen(false);
+      } else if (state.selected) {
+        clearSelection();
+        renderBoard();
+      }
+    }
+  });
+
+  // Mobile Hamburger Menu
+  function setMenuOpen(open) {
+    el.headerActions.classList.toggle('open', open);
+    el.btnMenuToggle.setAttribute('aria-expanded', String(open));
+    el.btnMenuToggle.textContent = open ? '✕' : '☰';
+  }
+  el.btnMenuToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setMenuOpen(!el.headerActions.classList.contains('open'));
+  });
+  el.headerActions.addEventListener('click', (e) => {
+    if (e.target.closest('button')) setMenuOpen(false);
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.menu-wrap')) setMenuOpen(false);
+  });
+
+  // Source Card Collapse / Expand (click anywhere on header except toolbar buttons)
+  function setSourceExpanded(expanded) {
+    el.sourceCard.classList.toggle('collapsed', !expanded);
+    el.sourceToggleIcon.textContent = expanded ? '▾' : '▸';
+    el.cornerHint.style.display = expanded ? 'inline-flex' : 'none';
+  }
+
+  el.sourceCardHeader.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    setSourceExpanded(el.sourceCard.classList.contains('collapsed'));
+  });
+
+  // Allow drag-and-drop anywhere on the page even while Source Image is collapsed
+  ['dragenter', 'dragover'].forEach(ev => {
+    document.body.addEventListener(ev, (e) => {
+      e.preventDefault();
+      el.dropzone.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    document.body.addEventListener(ev, (e) => {
+      e.preventDefault();
+      el.dropzone.classList.remove('dragover');
+    });
+  });
+  document.body.addEventListener('drop', (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (file) loadImageFile(file);
+  });
+
+  // Clipboard Paste
+  window.addEventListener('paste', (e) => {
+    const items = e.clipboardData?.items || [];
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) { loadImageFile(file); return; }
+      }
+    }
+  });
+
+  el.btnPaste.addEventListener('click', async () => {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const type = item.types.find(t => t.startsWith('image/'));
+        if (type) {
+          const blob = await item.getType(type);
+          loadImageFile(new File([blob], 'pasted.png', { type }));
+          return;
+        }
+      }
+      showToast('No image found in clipboard', 'warn');
+    } catch {
+      showToast('Press Ctrl+V to paste an image directly', 'warn');
+    }
+  });
+
+  // Button Events
+  el.btnUpload.addEventListener('click', () => el.fileInput.click());
+  el.btnDropUpload.addEventListener('click', () => el.fileInput.click());
+  el.btnCamera.addEventListener('click', () => el.cameraInput.click());
+  el.btnDropCamera.addEventListener('click', () => el.cameraInput.click());
+  el.fileInput.addEventListener('change', (e) => {
+    if (e.target.files[0]) loadImageFile(e.target.files[0]);
+    e.target.value = '';
+  });
+  el.cameraInput.addEventListener('change', (e) => {
+    if (e.target.files[0]) loadImageFile(e.target.files[0]);
+    e.target.value = '';
+  });
+
+  el.btnAutoDetect.addEventListener('click', () => {
+    if (!state.sourceImg) return;
+    state.corners = autoDetectBoardCorners(getOffscreenSource());
+    drawSourceCanvas();
+    parseBoardFromSource();
+    showToast('Re-detected board grid', 'ok');
+  });
+
+  el.btnReparse.addEventListener('click', () => {
+    if (!state.sourceImg) return;
+    parseBoardFromSource();
+    showToast('Board re-parsed', 'ok');
+  });
+
+  el.btnToggleWarped.addEventListener('click', () => {
+    const open = el.warpedWrap.classList.toggle('visible');
+    el.btnToggleWarped.classList.toggle('active', open);
+    el.btnToggleWarped.textContent = open ? 'Hide Warped' : 'Show Warped';
+  });
+
+  el.btnFlipBoard.addEventListener('click', flipBoardInPlace);
+
+  el.btnCopyFen.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(el.fenInput.value);
+      showToast('FEN copied to clipboard!', 'ok');
+    } catch {
+      el.fenInput.select();
+      document.execCommand('copy');
+      showToast('FEN copied!', 'ok');
+    }
+  });
+
+  el.fenInput.addEventListener('change', () => {
+    if (!loadFenIntoBoard(el.fenInput.value)) {
+      showToast('Invalid Xiangqi FEN format', 'err');
+      updateFenFromBoard();
+    } else {
+      updateFenFromBoard();
+      resetPlayHistory('Custom FEN');
+    }
+  });
+
+  el.sideToMove.addEventListener('change', () => {
+    updateFenFromBoard();
+    if (playHistory.entries.length === 1 && playHistory.currentIndex === 0) {
+      playHistory.entries[0].turn = el.sideToMove.value;
+      playHistory.entries[0].fen = boardToFen(state.board);
+      renderPlayHistory();
+    }
+    updateScoreSummary();
+    renderMoveArrows();
+  });
+  el.elephantChar.addEventListener('change', () => {
+    updateFenFromBoard();
+    refreshHistoryNotations();
+    renderSideMoves('w');
+    renderSideMoves('b');
+  });
+  el.knightChar.addEventListener('change', () => {
+    updateFenFromBoard();
+    refreshHistoryNotations();
+    renderSideMoves('w');
+    renderSideMoves('b');
+  });
+  el.chkShowConf.addEventListener('change', renderBoard);
+  el.chkEnforceRules.addEventListener('change', () => {
+    if (state.sourceImg && state.corners) parseBoardFromSource();
+  });
+
+  // =========================================================================
+  // Pikafish Engine (2 Parallel WASM Web Workers: Red + Black, MultiPV 3)
+  // =========================================================================
+  const ENGINE_PKG = 'xiaokuihua-engine-xiangqi@1.0.1';
+  const ENGINE_CDNS = [
+    `https://cdn.jsdelivr.net/npm/${ENGINE_PKG}`,
+    `https://unpkg.com/${ENGINE_PKG}`,
+  ];
+  const NNUE_FILENAME = 'xiangqi-c07e94a5c7cb.nnue';
+
+  const engineState = {
+    assets: null,        // { jsText, wasmBuf, nnueBytes, simd }
+    loading: false,
+    workers: { w: null, b: null },
+    ready: { w: false, b: false },
+    running: false,
+    sideRunning: { w: false, b: false },
+    sidePvLimit: { w: 0, b: 0 },
+    sideQueue: { w: [], b: [] },
+    sideTimers: { w: null, b: null },
+    sideStartAt: { w: 0, b: 0 },
+    sideTimedOut: { w: false, b: false },
+    runId: 0,
+    results: { w: [], b: [] },   // each: [{ pvIndex, move, scoreType, scoreVal, depth, pv, elapsedMs }]
+    notes: { w: '', b: '' },
+    depths: { w: 0, b: 0 },
+    hovered: null,       // { side, move }
+    autoTimer: null,
+    runStartAt: 0,
+  };
+
+  const playHistory = {
+    entries: [],     // [{ type: 'init'|'move', sourceLabel?, side?, uci?, label?, fen, board (standard), turn, lastMove }]
+    currentIndex: -1,
+  };
+
+  function formatElapsed(ms) {
+    if (ms === null || ms === undefined || ms < 0) return '';
+    return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
+  }
+
+  function detectWasmSimd() {
+    try {
+      // Minimal valid WebAssembly SIMD module (v128.const)
+      return WebAssembly.validate(new Uint8Array([
+        0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123,
+        3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11,
+      ]));
+    } catch {
+      return false;
+    }
+  }
+
+  function setEngineStatus(text, kind = '') {
+    el.engineStatus.textContent = text;
+    el.engineStatus.className = 'pill ' + kind;
+  }
+
+  function setEngineProgress(pct) {
+    if (pct === null) {
+      el.engineProgress.classList.remove('active');
+      el.engineProgressBar.style.width = '0%';
+    } else {
+      el.engineProgress.classList.add('active');
+      el.engineProgressBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    }
+  }
+
+  async function fetchWithProgress(urls, onProgress) {
+    let lastErr = null;
+    for (const url of urls) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+        const total = Number(res.headers.get('content-length')) || 0;
+        if (!res.body || !onProgress) {
+          return new Uint8Array(await res.arrayBuffer());
+        }
+        const reader = res.body.getReader();
+        const chunks = [];
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.byteLength;
+          if (total > 0) onProgress(received / total);
+        }
+        const out = new Uint8Array(received);
+        let offset = 0;
+        for (const ch of chunks) { out.set(ch, offset); offset += ch.byteLength; }
+        return out;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error('Failed to fetch engine asset');
+  }
+
+  async function gunzipBytes(gzBytes) {
+    if (typeof DecompressionStream !== 'function') {
+      throw new Error('This browser does not support DecompressionStream("gzip") needed for Pikafish NNUE.');
+    }
+    const ds = new DecompressionStream('gzip');
+    const stream = new Blob([gzBytes]).stream().pipeThrough(ds);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  async function loadEngineAssets() {
+    if (engineState.assets) return engineState.assets;
+    engineState.loading = true;
+    setEngineStatus('Downloading Pikafish…', 'warn');
+    setEngineProgress(5);
+
+    try {
+      const simd = detectWasmSimd();
+      const jsFile = simd ? 'kuihuafish.js' : 'kuihuafish-nosimd.js';
+      const wasmFile = simd ? 'kuihuafish.wasm' : 'kuihuafish-nosimd.wasm';
+
+      const [jsBytes, wasmBytes, nnueGz] = await Promise.all([
+        fetchWithProgress(ENGINE_CDNS.map(b => `${b}/${jsFile}`)),
+        fetchWithProgress(ENGINE_CDNS.map(b => `${b}/${wasmFile}`)),
+        fetchWithProgress(ENGINE_CDNS.map(b => `${b}/xiangqi-net.data`), (frac) => {
+          setEngineProgress(10 + Math.round(frac * 78));
+          setEngineStatus(`Downloading NNUE ${Math.round(frac * 100)}%`, 'warn');
+        }),
+      ]);
+
+      setEngineStatus('Unpacking NNUE…', 'warn');
+      setEngineProgress(92);
+      const jsText = new TextDecoder('utf-8').decode(jsBytes);
+      const nnueBytes = await gunzipBytes(nnueGz);
+      engineState.assets = { jsText, wasmBuf: wasmBytes.buffer, nnueBytes, simd };
+      setEngineProgress(100);
+      setTimeout(() => setEngineProgress(null), 250);
+      return engineState.assets;
+    } finally {
+      engineState.loading = false;
+    }
+  }
+
+  function createEngineWorker() {
+    const workerSrc = `
+      let mod = null;
+      self.onmessage = async (ev) => {
+        const msg = ev.data;
+        if (msg.type === 'init') {
+          try {
+            const jsBlob = new Blob([msg.jsText], { type: 'application/javascript' });
+            const jsUrl = URL.createObjectURL(jsBlob);
+            importScripts(jsUrl);
+            URL.revokeObjectURL(jsUrl);
+            const nnue = new Uint8Array(msg.nnueBytes);
+            const wasmBuf = msg.wasmBuf;
+            mod = await KuihuaFish({
+              instantiateWasm(imports, receiveInstance) {
+                WebAssembly.instantiate(wasmBuf, imports).then((res) => {
+                  receiveInstance(res.instance);
+                }).catch((err) => {
+                  self.postMessage({ type: 'error', message: String(err) });
+                });
+                return {};
+              },
+              preRun: [(m) => {
+                m.FS.writeFile('${NNUE_FILENAME}', nnue);
+              }],
+            });
+            mod.addMessageListener((line) => {
+              self.postMessage({ type: 'uci', line: String(line) });
+            });
+            self.postMessage({ type: 'booted' });
+          } catch (err) {
+            self.postMessage({ type: 'error', message: err && err.message ? err.message : String(err) });
+          }
+        } else if (msg.type === 'cmd' && mod) {
+          mod.postMessage(msg.cmd);
+        }
+      };
+    `;
+    const blobUrl = URL.createObjectURL(new Blob([workerSrc], { type: 'application/javascript' }));
+    const w = new Worker(blobUrl);
+    URL.revokeObjectURL(blobUrl);
+    return w;
+  }
+
+  async function ensureWorkerReady(side) {
+    if (engineState.workers[side] && engineState.ready[side]) return engineState.workers[side];
+    const assets = await loadEngineAssets();
+
+    if (engineState.workers[side]) {
+      try { engineState.workers[side].terminate(); } catch {}
+      engineState.workers[side] = null;
+      engineState.ready[side] = false;
+    }
+
+    return await new Promise((resolve, reject) => {
+      const w = createEngineWorker();
+      engineState.workers[side] = w;
+      let uciSent = false;
+
+      w.onmessage = (ev) => {
+        const msg = ev.data;
+        if (msg.type === 'error') {
+          if (!engineState.ready[side]) {
+            reject(new Error(msg.message));
+          } else if (engineState.sideRunning[side]) {
+            handleSideTimeout(side, engineState.sidePvLimit[side] || 1, 'Engine error');
+          }
+          return;
+        }
+        if (msg.type === 'booted' && !uciSent) {
+          uciSent = true;
+          w.postMessage({ type: 'cmd', cmd: 'uci' });
+          return;
+        }
+        if (msg.type === 'uci') {
+          const line = msg.line;
+          if (!engineState.ready[side]) {
+            if (line === 'uciok') {
+              w.postMessage({ type: 'cmd', cmd: 'setoption name MultiPV value 3' });
+              w.postMessage({ type: 'cmd', cmd: 'setoption name Hash value 16' });
+              w.postMessage({ type: 'cmd', cmd: 'isready' });
+            } else if (line === 'readyok') {
+              engineState.ready[side] = true;
+              resolve(w);
+            }
+          } else {
+            handleUciOutputLine(side, line);
+          }
+        }
+      };
+
+      w.onerror = (err) => {
+        if (!engineState.ready[side]) {
+          reject(new Error(err.message || 'Pikafish worker error'));
+        } else if (engineState.sideRunning[side]) {
+          handleSideTimeout(side, engineState.sidePvLimit[side] || 1, 'Worker error');
+        }
+      };
+
+      // Send copies so cached buffers remain reusable across both parallel workers
+      const wasmCopy = assets.wasmBuf.slice(0);
+      const nnueCopy = assets.nnueBytes.slice(0);
+      w.postMessage({
+        type: 'init',
+        jsText: assets.jsText,
+        wasmBuf: wasmCopy,
+        nnueBytes: nnueCopy.buffer,
+      }, [wasmCopy, nnueCopy.buffer]);
+    });
+  }
+
+  function hasBothKings(board) {
+    let rk = 0, bk = 0;
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (board[r][c] === 'K') rk++;
+        if (board[r][c] === 'k') bk++;
+      }
+    }
+    return rk === 1 && bk === 1;
+  }
+
+  function isRedPiece(code) {
+    return !!code && code === code.toUpperCase();
+  }
+
+  function isKingInCheck(board, defenderSide) {
+    return isStandardKingInCheck(getStandardBoard(board), defenderSide);
+  }
+
+  function isStandardKingInCheck(std, defenderSide) {
+    // Standard orientation: Black at top (r 0..4), Red at bottom (r 5..9)
+    const kingCode = defenderSide === 'w' ? 'K' : 'k';
+    let kr = -1, kc = -1;
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (std[r][c] === kingCode) { kr = r; kc = c; break; }
+      }
+      if (kr >= 0) break;
+    }
+    if (kr < 0) return false;
+
+    const attIsRed = defenderSide === 'b';
+    const attK = attIsRed ? 'K' : 'k';
+    const attR = attIsRed ? 'R' : 'r';
+    const attC = attIsRed ? 'C' : 'c';
+    const attN = attIsRed ? 'N' : 'n';
+    const attP = attIsRed ? 'P' : 'p';
+
+    // 1. Orthogonal rays: Chariot, Cannon, and Flying General
+    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    for (const [dr, dc] of dirs) {
+      let screens = 0;
+      for (let r = kr + dr, c = kc + dc; r >= 0 && r < 10 && c >= 0 && c < 9; r += dr, c += dc) {
+        const p = std[r][c];
+        if (!p) continue;
+        if (screens === 0) {
+          if (p === attR || (dc === 0 && p === attK)) return true;
+          screens = 1;
+        } else {
+          if (p === attC) return true;
+          break;
+        }
+      }
+    }
+
+    // 2. Horse (Knight) with leg-blocking check
+    const horseOffsets = [[-2,-1],[-2,1],[2,-1],[2,1],[-1,-2],[-1,2],[1,-2],[1,2]];
+    for (const [dr, dc] of horseOffsets) {
+      const hr = kr + dr, hc = kc + dc;
+      if (hr < 0 || hr >= 10 || hc < 0 || hc >= 9) continue;
+      if (std[hr][hc] !== attN) continue;
+      const legR = Math.abs(dr) === 2 ? hr - Math.sign(dr) : hr;
+      const legC = Math.abs(dc) === 2 ? hc - Math.sign(dc) : hc;
+      if (!std[legR][legC]) return true;
+    }
+
+    // 3. Pawn (Soldier)
+    const pawnSources = attIsRed
+      ? [[kr + 1, kc], [kr, kc - 1], [kr, kc + 1]]
+      : [[kr - 1, kc], [kr, kc - 1], [kr, kc + 1]];
+    for (const [pr, pc] of pawnSources) {
+      if (pr >= 0 && pr < 10 && pc >= 0 && pc < 9 && std[pr][pc] === attP) return true;
+    }
+    return false;
+  }
+
+  function getPseudoLegalMoves(std, r, c) {
+    // Returns [{ r, c }] in standard coordinates ignoring check/flying-general.
+    const code = std[r][c];
+    if (!code) return [];
+    const isRed = isRedPiece(code);
+    const upper = code.toUpperCase();
+    const moves = [];
+
+    const canLand = (nr, nc) => {
+      if (nr < 0 || nr > 9 || nc < 0 || nc > 8) return false;
+      const t = std[nr][nc];
+      if (!t) return true;
+      if (isRedPiece(t) === isRed) return false;
+      if (t === 'K' || t === 'k') return false; // Never capture a King directly
+      return true;
+    };
+
+    const inOwnPalace = (nr, nc) => {
+      if (nc < 3 || nc > 5) return false;
+      return isRed ? (nr >= 7 && nr <= 9) : (nr >= 0 && nr <= 2);
+    };
+
+    if (upper === 'K') {
+      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (inOwnPalace(nr, nc) && canLand(nr, nc)) moves.push({ r: nr, c: nc });
+      }
+    } else if (upper === 'A') {
+      for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (inOwnPalace(nr, nc) && canLand(nr, nc)) moves.push({ r: nr, c: nc });
+      }
+    } else if (upper === 'B') {
+      for (const [dr, dc] of [[-2, -2], [-2, 2], [2, -2], [2, 2]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr > 9 || nc < 0 || nc > 8) continue;
+        if (isRed ? nr < 5 : nr > 4) continue; // Cannot cross river
+        if (std[r + dr / 2][c + dc / 2]) continue; // Blocked elephant eye
+        if (canLand(nr, nc)) moves.push({ r: nr, c: nc });
+      }
+    } else if (upper === 'N') {
+      for (const [dr, dc] of [[-2, -1], [-2, 1], [2, -1], [2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr > 9 || nc < 0 || nc > 8) continue;
+        const legR = Math.abs(dr) === 2 ? r + Math.sign(dr) : r;
+        const legC = Math.abs(dc) === 2 ? c + Math.sign(dc) : c;
+        if (std[legR][legC]) continue; // Blocked horse leg
+        if (canLand(nr, nc)) moves.push({ r: nr, c: nc });
+      }
+    } else if (upper === 'R') {
+      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        for (let nr = r + dr, nc = c + dc; nr >= 0 && nr < 10 && nc >= 0 && nc < 9; nr += dr, nc += dc) {
+          const t = std[nr][nc];
+          if (!t) {
+            moves.push({ r: nr, c: nc });
+          } else {
+            if (isRedPiece(t) !== isRed && t !== 'K' && t !== 'k') moves.push({ r: nr, c: nc });
+            break;
+          }
+        }
+      }
+    } else if (upper === 'C') {
+      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        let jumped = false;
+        for (let nr = r + dr, nc = c + dc; nr >= 0 && nr < 10 && nc >= 0 && nc < 9; nr += dr, nc += dc) {
+          const t = std[nr][nc];
+          if (!jumped) {
+            if (!t) moves.push({ r: nr, c: nc });
+            else jumped = true;
+          } else if (t) {
+            if (isRedPiece(t) !== isRed && t !== 'K' && t !== 'k') moves.push({ r: nr, c: nc });
+            break;
+          }
+        }
+      }
+    } else if (upper === 'P') {
+      const fwd = isRed ? -1 : 1;
+      if (canLand(r + fwd, c)) moves.push({ r: r + fwd, c });
+      const crossedRiver = isRed ? (r <= 4) : (r >= 5);
+      if (crossedRiver) {
+        if (canLand(r, c - 1)) moves.push({ r, c: c - 1 });
+        if (canLand(r, c + 1)) moves.push({ r, c: c + 1 });
+      }
+    }
+    return moves;
+  }
+
+  function getLegalMovesForSquare(std, r, c) {
+    const code = std[r][c];
+    if (!code) return [];
+    const movingSide = isRedPiece(code) ? 'w' : 'b';
+    const oppSide = movingSide === 'w' ? 'b' : 'w';
+    const hasOwnKing = std.some(row => row.includes(movingSide === 'w' ? 'K' : 'k'));
+    const hasOppKing = std.some(row => row.includes(oppSide === 'w' ? 'K' : 'k'));
+
+    // If opponent's King is already in check, the attacking side cannot legally move
+    if (hasOwnKing && hasOppKing && isStandardKingInCheck(std, oppSide) && !isStandardKingInCheck(std, movingSide)) {
+      return [];
+    }
+
+    const pseudo = getPseudoLegalMoves(std, r, c);
+    if (!hasOwnKing) return pseudo;
+
+    return pseudo.filter(({ r: nr, c: nc }) => {
+      const next = std.map(row => row.slice());
+      next[nr][nc] = code;
+      next[r][c] = null;
+      return !isStandardKingInCheck(next, movingSide);
+    });
+  }
+
+  function hasAnyLegalMove(board, side) {
+    const std = getStandardBoard(board);
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 9; c++) {
+        const p = std[r][c];
+        if (!p) continue;
+        if ((isRedPiece(p) ? 'w' : 'b') !== side) continue;
+        if (getLegalMovesForSquare(std, r, c).length > 0) return true;
+      }
+    }
+    return false;
+  }
+
+  function coordsToUci(r1, c1, r2, c2) {
+    return `${String.fromCharCode(97 + c1)}${9 - r1}${String.fromCharCode(97 + c2)}${9 - r2}`;
+  }
+
+  function clearSelection() {
+    state.selected = null;
+    state.legalMoves = [];
+  }
+
+  function handleBoardCellClick(sr, sc) {
+    const std = getStandardBoard(state.board);
+    const clickedPiece = std[sr][sc];
+
+    // If a piece is currently selected...
+    if (state.selected) {
+      const { r: selR, c: selC } = state.selected;
+
+      // Clicking the same selected piece deselects it
+      if (selR === sr && selC === sc) {
+        clearSelection();
+        renderBoard();
+        return;
+      }
+
+      // Clicking a legal target executes the move
+      if (state.legalMoves.some(m => m.r === sr && m.c === sc)) {
+        executeStandardMove(selR, selC, sr, sc, true);
+        return;
+      }
+
+      // If clicking another piece, switch selection below;
+      // otherwise explain if it was a pseudo-legal move blocked by check, then deselect
+      if (!clickedPiece) {
+        const pseudo = getPseudoLegalMoves(std, selR, selC);
+        if (pseudo.some(m => m.r === sr && m.c === sc)) {
+          showToast('Illegal move: King would be in check', 'warn');
+        }
+        clearSelection();
+        renderBoard();
+        return;
+      }
+    }
+
+    // Select clicked piece if present
+    if (clickedPiece) {
+      const movingSide = isRedPiece(clickedPiece) ? 'w' : 'b';
+      const requiredSide = getRequiredMoveSide();
+      if (requiredSide && movingSide !== requiredSide) {
+        const reqName = requiredSide === 'w' ? 'Red' : 'Black';
+        const curName = movingSide === 'w' ? 'Red' : 'Black';
+        showToast(`It is ${reqName}'s turn — ${curName} cannot move twice in a row`, 'warn');
+        return;
+      }
+      const oppSide = movingSide === 'w' ? 'b' : 'w';
+      const legal = getLegalMovesForSquare(std, sr, sc);
+      state.selected = { r: sr, c: sc };
+      state.legalMoves = legal;
+      renderBoard();
+
+      if (legal.length === 0) {
+        if (hasBothKings(state.board) && isStandardKingInCheck(std, oppSide) && !isStandardKingInCheck(std, movingSide)) {
+          const oppName = oppSide === 'w' ? 'Red' : 'Black';
+          showToast(`${oppName} King is in check — move ${oppName}`, 'warn');
+        } else if (hasBothKings(state.board) && isStandardKingInCheck(std, movingSide)) {
+          showToast('King is in check — this piece has no legal moves', 'warn');
+        } else {
+          showToast('No legal moves for this piece', 'warn');
+        }
+      }
+    }
+  }
+
+  function executeStandardMove(r1, c1, r2, c2, isManual = false) {
+    const p1 = toDisplayCoords(r1, c1);
+    const p2 = toDisplayCoords(r2, c2);
+    const piece = state.board[p1.r][p1.c];
+    if (!piece) return;
+
+    const movedSide = isRedPiece(piece) ? 'w' : 'b';
+    const requiredSide = getRequiredMoveSide();
+    if (requiredSide && movedSide !== requiredSide) {
+      const reqName = requiredSide === 'w' ? 'Red' : 'Black';
+      const curName = movedSide === 'w' ? 'Red' : 'Black';
+      showToast(`It is ${reqName}'s turn — ${curName} cannot move twice in a row`, 'warn');
+      return false;
+    }
+    const nextSide = movedSide === 'w' ? 'b' : 'w';
+    const uci = coordsToUci(r1, c1, r2, c2);
+    const label = uciToChineseNotation(state.board, uci);
+
+    state.board[p2.r][p2.c] = piece;
+    state.board[p1.r][p1.c] = null;
+    state.lastMove = { r1, c1, r2, c2 };
+    state.confidence = emptyBoard();
+    clearSelection();
+    el.sideToMove.value = nextSide;
+    engineState.hovered = null;
+
+    const givesCheck = hasBothKings(state.board) && isKingInCheck(state.board, nextSide);
+    const oppHasMove = !hasBothKings(state.board) || hasAnyLegalMove(state.board, nextSide);
+
+    renderBoard();
+    updateFenFromBoard();
+    pushPlayHistoryMove(movedSide, uci, label, nextSide);
+
+    if (!oppHasMove) {
+      if (givesCheck) {
+        const winner = movedSide === 'w' ? 'Red' : 'Black';
+        showToast(`Checkmate! ${winner} wins (${label})`, 'ok');
+      } else {
+        showToast(`Stalemate! (${label})`, 'warn');
+      }
+    } else if (givesCheck) {
+      showToast(`Played ${label} (${uci}) — Check!`, 'warn');
+    } else {
+      showToast(`Played ${label} (${uci})`, 'ok');
+    }
+
+    // Ensure manual moves trigger recalculation of scores & best moves even before engine assets are loaded
+    if (isManual && el.chkAutoAnalyze.checked && hasBothKings(state.board) && oppHasMove) {
+      clearTimeout(engineState.autoTimer);
+      engineState.autoTimer = setTimeout(() => runPikafishBothSides(), 250);
+    }
+    return true;
+  }
+
+  function parseUciMove(uci) {
+    if (!uci || uci.length < 4) return null;
+    const c1 = uci.charCodeAt(0) - 97;
+    const r1 = 9 - parseInt(uci[1], 10);
+    const c2 = uci.charCodeAt(2) - 97;
+    const r2 = 9 - parseInt(uci[3], 10);
+    if (c1 < 0 || c1 > 8 || c2 < 0 || c2 > 8 || r1 < 0 || r1 > 9 || r2 < 0 || r2 > 9) return null;
+    return { r1, c1, r2, c2 };
+  }
+
+  function uciToChineseNotation(board, uci, isStandard = false) {
+    // Vietnamese/English algebraic Xiangqi notation:
+    //   "." = advance (tiến), "/" = retreat (thoái), "-" = traverse (bình)
+    //   e.g. "B7.1", "P2-5", "R9/1", "N8.7"
+    const std = isStandard ? board : getStandardBoard(board);
+    const mv = parseUciMove(uci);
+    if (!mv) return uci;
+    const code = std[mv.r1][mv.c1];
+    if (!code) return uci;
+    const info = PIECE_INFO[code];
+    const isRed = info.color === 'red';
+    const upper = code.toUpperCase();
+    const letter = mapCodeForOutput(upper);
+
+    // Check if another identical piece shares the same column (+ front / - rear disambiguation)
+    const sameColRows = [];
+    for (let r = 0; r < 10; r++) {
+      if (std[r][mv.c1] === code) sameColRows.push(r);
+    }
+    const f1 = isRed ? (9 - mv.c1) : (mv.c1 + 1);
+    const f2 = isRed ? (9 - mv.c2) : (mv.c2 + 1);
+
+    let prefix;
+    if (sameColRows.length === 2) {
+      const otherRow = sameColRows.find(r => r !== mv.r1);
+      const isFront = isRed ? (mv.r1 < otherRow) : (mv.r1 > otherRow);
+      prefix = (isFront ? '+' : '-') + letter;
+    } else {
+      prefix = letter + f1;
+    }
+
+    let action, target;
+    const isDiag = upper === 'N' || upper === 'B' || upper === 'A';
+    if (mv.r1 === mv.r2) {
+      action = '-';
+      target = f2;
+    } else {
+      const forward = isRed ? (mv.r2 < mv.r1) : (mv.r2 > mv.r1);
+      action = forward ? '.' : '/';
+      target = isDiag ? f2 : Math.abs(mv.r2 - mv.r1);
+    }
+    return `${prefix}${action}${target}`;
+  }
+
+  function formatEval(scoreType, scoreVal) {
+    // Pikafish Web GUI raw centipawn integer format (e.g. 12, 200, -145, Mate +3)
+    if (scoreType === 'mate') {
+      if (scoreVal === 0) return { text: 'Mate', cls: 'neg' };
+      return scoreVal > 0
+        ? { text: `Mate +${scoreVal}`, cls: 'pos' }
+        : { text: `Mate ${scoreVal}`, cls: 'neg' };
+    }
+    const val = Math.round(scoreVal);
+    const cls = val >= 35 ? 'pos' : (val <= -35 ? 'neg' : '');
+    return { text: String(val), cls };
+  }
+
+  function handleUciOutputLine(side, line) {
+    if (!engineState.running || !engineState.sideRunning[side]) return;
+
+    if (line.startsWith('info ') && line.includes(' pv ')) {
+      const depthM = line.match(/\bdepth (\d+)/);
+      const mpvM = line.match(/\bmultipv (\d+)/);
+      const scoreM = line.match(/\bscore (cp|mate) (-?\d+)/);
+      const pvM = line.match(/\bpv (.+)$/);
+      if (!scoreM || !pvM) return;
+
+      const depth = depthM ? parseInt(depthM[1], 10) : 0;
+      const pvIndex = mpvM ? parseInt(mpvM[1], 10) : 1;
+      if (pvIndex < 1 || pvIndex > 3) return;
+      if (engineState.sidePvLimit[side] && pvIndex > engineState.sidePvLimit[side]) return;
+
+      const pvMoves = pvM[1].trim().split(/\s+/);
+      const firstMove = pvMoves[0];
+      if (!firstMove || firstMove === '(none)') return;
+
+      engineState.depths[side] = Math.max(engineState.depths[side], depth);
+      const list = engineState.results[side];
+      const existing = list.findIndex(x => x.pvIndex === pvIndex);
+      const elapsedMs = engineState.sideStartAt[side] ? Math.round(performance.now() - engineState.sideStartAt[side]) : 0;
+      const entry = {
+        pvIndex,
+        move: firstMove,
+        scoreType: scoreM[1],
+        scoreVal: parseInt(scoreM[2], 10),
+        depth,
+        pv: pvMoves.slice(0, 6),
+        elapsedMs,
+      };
+      if (existing >= 0) list[existing] = entry;
+      else list.push(entry);
+      list.sort((a, b) => a.pvIndex - b.pvIndex);
+
+      renderSideMoves(side);
+      renderMoveArrows();
+      return;
+    }
+
+    if (line.startsWith('bestmove')) {
+      clearTimeout(engineState.sideTimers[side]);
+      engineState.sideTimers[side] = null;
+      const parts = line.trim().split(/\s+/);
+      const pvLimit = engineState.sidePvLimit[side] || 1;
+      if (parts[1] === '(none)' && engineState.results[side].length === 0) {
+        engineState.notes[side] = 'No legal moves (terminal or opponent King in check)';
+        engineState.sideQueue[side] = [];
+      } else if (engineState.results[side].length < pvLimit) {
+        // Position has fewer legal moves than requested MultiPV — stop higher pv passes for this side
+        engineState.sideQueue[side] = [];
+      }
+      renderSideMoves(side);
+      renderMoveArrows();
+      startNextPvForSide(side, engineState.runId);
+    }
+  }
+
+  const MAX_MOVE_TIMEOUT_MS = 3000;
+
+  function getGoPlan(pvLevel) {
+    const [kind, val] = el.engineLimit.value.split(':');
+    const n = parseInt(val, 10);
+    if (kind === 'depth') {
+      return { cmd: `go depth ${n}`, timeoutMs: MAX_MOVE_TIMEOUT_MS };
+    }
+    // Split total per-side time budget across #1 (40%), #2 (30%), #3 (30%), capped at 3s/move
+    const frac = pvLevel === 1 ? 0.40 : 0.30;
+    const ms = Math.min(MAX_MOVE_TIMEOUT_MS - 300, Math.max(250, Math.round(n * frac)));
+    return { cmd: `go movetime ${ms}`, timeoutMs: MAX_MOVE_TIMEOUT_MS };
+  }
+
+  function updateParallelStatus() {
+    if (!engineState.running) return;
+    const parts = [];
+    if (engineState.sideRunning.w) parts.push(`Red #${engineState.sidePvLimit.w || 1}`);
+    if (engineState.sideRunning.b) parts.push(`Black #${engineState.sidePvLimit.b || 1}`);
+    if (parts.length > 0) {
+      setEngineStatus(`${parts.join(' · ')}…`, 'warn');
+    }
+  }
+
+  function checkAllSidesDone() {
+    if (!engineState.running) return;
+    if (engineState.sideRunning.w || engineState.sideRunning.b) {
+      updateParallelStatus();
+      return;
+    }
+    engineState.running = false;
+    el.btnAnalyze.disabled = false;
+    el.btnStopEngine.disabled = true;
+    const totalMs = engineState.runStartAt ? Math.round(performance.now() - engineState.runStartAt) : 0;
+    const anyTimeout = engineState.sideTimedOut.w || engineState.sideTimedOut.b;
+    const tag = `${engineState.assets?.simd ? 'SIMD' : 'NoSIMD'} · 2W`;
+    setEngineStatus(
+      `Done${totalMs ? ' · ' + formatElapsed(totalMs) : ''} (${anyTimeout ? 'partial timeout' : tag})`,
+      anyTimeout ? 'warn' : 'ok'
+    );
+    renderSideMoves('w');
+    renderSideMoves('b');
+    renderMoveArrows();
+  }
+
+  function handleSideTimeout(side, pv, reason = 'Timeout (3s)') {
+    if (!engineState.running || !engineState.sideRunning[side]) return;
+    clearTimeout(engineState.sideTimers[side]);
+    engineState.sideTimers[side] = null;
+    engineState.sideRunning[side] = false;
+    engineState.sidePvLimit[side] = 0;
+    engineState.sideQueue[side] = [];
+    engineState.sideTimedOut[side] = true;
+
+    if (engineState.results[side].length === 0) {
+      engineState.notes[side] = `${reason} — no move found`;
+    }
+
+    // Terminate ONLY this side's stuck worker — the other side's worker keeps running untouched!
+    if (engineState.workers[side]) {
+      try { engineState.workers[side].terminate(); } catch {}
+      engineState.workers[side] = null;
+      engineState.ready[side] = false;
+    }
+
+    renderSideMoves(side);
+    renderMoveArrows();
+    checkAllSidesDone();
+  }
+
+  function startNextPvForSide(side, myRunId) {
+    clearTimeout(engineState.sideTimers[side]);
+    engineState.sideTimers[side] = null;
+    if (!engineState.running || myRunId !== engineState.runId) return;
+
+    const queue = engineState.sideQueue[side];
+    if (!queue || queue.length === 0) {
+      engineState.sideRunning[side] = false;
+      engineState.sidePvLimit[side] = 0;
+      renderSideMoves(side);
+      renderMoveArrows();
+      checkAllSidesDone();
+      return;
+    }
+
+    const pv = queue.shift();
+    engineState.sideRunning[side] = true;
+    engineState.sidePvLimit[side] = pv;
+    if (pv === 1) {
+      engineState.results[side] = [];
+      engineState.depths[side] = 0;
+      engineState.notes[side] = '';
+    }
+
+    updateParallelStatus();
+    renderSideMoves(side);
+
+    const plan = getGoPlan(pv);
+    const fen = boardToEngineFen(state.board, side);
+    engineState.sideStartAt[side] = performance.now();
+    const w = engineState.workers[side];
+    w.postMessage({ type: 'cmd', cmd: `setoption name MultiPV value ${pv}` });
+    w.postMessage({ type: 'cmd', cmd: `position fen ${fen}` });
+    w.postMessage({ type: 'cmd', cmd: plan.cmd });
+
+    // Per-side watchdog timeout (max 3s per move)
+    engineState.sideTimers[side] = setTimeout(() => {
+      if (myRunId === engineState.runId && engineState.sideRunning[side]) {
+        handleSideTimeout(side, pv);
+      }
+    }, plan.timeoutMs);
+  }
+
+  async function runPikafishBothSides() {
+    if (!hasBothKings(state.board)) {
+      const msg = 'Need both Red (帥) and Black (將) Kings on the board';
+      engineState.results = { w: [], b: [] };
+      engineState.notes = { w: msg, b: msg };
+      renderSideMoves('w');
+      renderSideMoves('b');
+      renderMoveArrows();
+      setEngineStatus('Invalid position', 'warn');
+      return;
+    }
+
+    if (engineState.running) {
+      stopPikafish(true);
+    }
+
+    const myRunId = ++engineState.runId;
+    el.btnAnalyze.disabled = true;
+    el.btnStopEngine.disabled = false;
+
+    try {
+      // Check each side independently: if the opponent's King is already in check, skip that side
+      const redIllegal = isKingInCheck(state.board, 'b');
+      const blackIllegal = isKingInCheck(state.board, 'w');
+
+      engineState.results = { w: [], b: [] };
+      engineState.depths = { w: 0, b: 0 };
+      engineState.notes = {
+        w: redIllegal ? 'Black King is in check (not Red turn)' : '',
+        b: blackIllegal ? 'Red King is in check (not Black turn)' : '',
+      };
+      engineState.sideTimedOut = { w: false, b: false };
+      engineState.hovered = null;
+
+      const activeSides = [];
+      if (!redIllegal) activeSides.push('w');
+      if (!blackIllegal) activeSides.push('b');
+
+      if (activeSides.length === 0) {
+        el.btnAnalyze.disabled = false;
+        el.btnStopEngine.disabled = true;
+        setEngineStatus('Both Kings in check', 'warn');
+        renderSideMoves('w');
+        renderSideMoves('b');
+        renderMoveArrows();
+        return;
+      }
+
+      // Download shared assets once, then boot Red & Black workers in parallel
+      await loadEngineAssets();
+      if (myRunId !== engineState.runId) return;
+      setEngineStatus('Starting 2 Pikafish workers…', 'warn');
+      await Promise.all(activeSides.map(s => ensureWorkerReady(s)));
+      if (myRunId !== engineState.runId) return;
+
+      engineState.running = true;
+      engineState.runStartAt = performance.now();
+      engineState.sideQueue = {
+        w: redIllegal ? [] : [1, 2, 3],
+        b: blackIllegal ? [] : [1, 2, 3],
+      };
+      engineState.sideRunning = {
+        w: !redIllegal,
+        b: !blackIllegal,
+      };
+      renderSideMoves('w');
+      renderSideMoves('b');
+      renderMoveArrows();
+
+      // Launch both workers simultaneously!
+      for (const s of activeSides) {
+        startNextPvForSide(s, myRunId);
+      }
+    } catch (err) {
+      if (myRunId !== engineState.runId) return;
+      engineState.running = false;
+      engineState.sideRunning = { w: false, b: false };
+      el.btnAnalyze.disabled = false;
+      el.btnStopEngine.disabled = true;
+      setEngineProgress(null);
+      setEngineStatus('Load failed', 'err');
+      const msg = err && err.message ? err.message : String(err);
+      engineState.notes = { w: msg, b: msg };
+      renderSideMoves('w');
+      renderSideMoves('b');
+      showToast('Pikafish error: ' + msg, 'err');
+    }
+  }
+
+  function stopPikafish(silent = false) {
+    engineState.runId++;
+    for (const s of ['w', 'b']) {
+      clearTimeout(engineState.sideTimers[s]);
+      engineState.sideTimers[s] = null;
+      if (engineState.sideRunning[s] && engineState.workers[s]) {
+        try { engineState.workers[s].terminate(); } catch {}
+        engineState.workers[s] = null;
+        engineState.ready[s] = false;
+      }
+      engineState.sideRunning[s] = false;
+      engineState.sidePvLimit[s] = 0;
+      engineState.sideQueue[s] = [];
+    }
+    engineState.running = false;
+    el.btnAnalyze.disabled = false;
+    el.btnStopEngine.disabled = true;
+
+    if (!silent) {
+      setEngineStatus('Stopped', '');
+      renderSideMoves('w');
+      renderSideMoves('b');
+    }
+  }
+
+  function updateScoreSummary() {
+    // Overall position score (unified perspective, Red = -Black) based on the active turn's best line.
+    // Falls back to the other side's search result only while the active turn has no result yet.
+    const turn = el.sideToMove.value === 'b' ? 'b' : 'w';
+    const rBest = engineState.results.w[0];
+    const bBest = engineState.results.b[0];
+
+    let refType = null;
+    let redVal = null;
+    if (turn === 'w' && rBest) {
+      refType = rBest.scoreType;
+      redVal = rBest.scoreVal;
+    } else if (turn === 'b' && bBest) {
+      refType = bBest.scoreType;
+      redVal = -bBest.scoreVal;
+    } else if (rBest) {
+      refType = rBest.scoreType;
+      redVal = rBest.scoreVal;
+    } else if (bBest) {
+      refType = bBest.scoreType;
+      redVal = -bBest.scoreVal;
+    }
+
+    if (refType !== null && redVal !== null) {
+      const rEv = formatEval(refType, redVal);
+      const bEv = formatEval(refType, -redVal);
+      el.redScoreVal.textContent = rEv.text;
+      el.redScoreVal.className = 'score-val ' + rEv.cls;
+      el.blackScoreVal.textContent = bEv.text;
+      el.blackScoreVal.className = 'score-val ' + bEv.cls;
+
+      const cpForRed = refType === 'mate'
+        ? (redVal > 0 ? 1200 : (redVal < 0 ? -1200 : 0))
+        : redVal;
+      const pct = Math.max(4, Math.min(96, 50 + 50 * Math.tanh(cpForRed / 450)));
+      el.scoreBarRed.style.width = `${pct.toFixed(1)}%`;
+    } else {
+      el.redScoreVal.textContent = '—';
+      el.redScoreVal.className = 'score-val';
+      el.blackScoreVal.textContent = '—';
+      el.blackScoreVal.className = 'score-val';
+      el.scoreBarRed.style.width = '50%';
+    }
+  }
+
+  function renderSideMoves(side) {
+    const listEl = side === 'w' ? el.redMoves : el.blackMoves;
+    const metaEl = side === 'w' ? el.redMeta : el.blackMeta;
+    const moves = engineState.results[side];
+    const depth = engineState.depths[side];
+    const isBusy = engineState.running && engineState.sideRunning[side];
+    const isQueued = false;
+
+    metaEl.textContent = isBusy
+      ? (depth > 0 ? `depth ${depth}…` : 'thinking…')
+      : isQueued
+        ? 'queued…'
+        : depth > 0
+          ? `depth ${depth}`
+          : '—';
+
+    updateScoreSummary();
+
+    listEl.innerHTML = '';
+
+    if (moves.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'move-empty';
+      if (engineState.notes[side]) {
+        empty.textContent = engineState.notes[side];
+      } else if (isBusy) {
+        empty.textContent = 'Searching best 3 moves…';
+      } else if (isQueued) {
+        empty.textContent = 'Waiting for other side…';
+      } else {
+        empty.innerHTML = 'Click <b>Analyze</b> to run Pikafish WASM';
+      }
+      listEl.appendChild(empty);
+      return;
+    }
+
+    const prefix = side === 'w' ? 'r' : 'b';
+    const rankLabels = ['Best', '2nd', '3rd'];
+    const requiredSide = getRequiredMoveSide();
+    const isTurnLocked = !!(requiredSide && side !== requiredSide);
+
+    for (const item of moves.slice(0, 3)) {
+      const row = document.createElement('div');
+      row.className = 'move-item' + (isTurnLocked ? ' turn-locked' : '');
+      row.title = isTurnLocked
+        ? `Waiting for ${requiredSide === 'w' ? 'Red' : 'Black'}'s turn`
+        : `Click to play ${item.move} (${rankLabels[item.pvIndex - 1] || '#' + item.pvIndex})`;
+
+      const badge = document.createElement('div');
+      badge.className = `rank-badge ${prefix}${item.pvIndex}`;
+      badge.textContent = String(item.pvIndex);
+
+      const main = document.createElement('div');
+      main.className = 'move-main';
+
+      const label = document.createElement('div');
+      label.className = 'move-label';
+
+      const cn = document.createElement('span');
+      cn.className = 'move-cn';
+      cn.textContent = uciToChineseNotation(state.board, item.move);
+
+      const uci = document.createElement('span');
+      uci.className = 'move-uci';
+      const tStr = item.elapsedMs !== undefined ? formatElapsed(item.elapsedMs) : '';
+      uci.textContent = tStr ? `${item.move} · ${tStr}` : item.move;
+
+      label.appendChild(cn);
+      label.appendChild(uci);
+
+      const pv = document.createElement('div');
+      pv.className = 'move-pv';
+      pv.textContent = `d${item.depth} · ${item.pv.join(' ')}`;
+
+      main.appendChild(label);
+      main.appendChild(pv);
+
+      const ev = formatEval(item.scoreType, item.scoreVal);
+      const pill = document.createElement('div');
+      pill.className = 'eval-pill ' + ev.cls;
+      pill.textContent = ev.text;
+
+      row.appendChild(badge);
+      row.appendChild(main);
+      row.appendChild(pill);
+
+      row.addEventListener('mouseenter', () => {
+        engineState.hovered = { side, move: item.move };
+        renderMoveArrows();
+      });
+      row.addEventListener('mouseleave', () => {
+        if (engineState.hovered && engineState.hovered.move === item.move && engineState.hovered.side === side) {
+          engineState.hovered = null;
+          renderMoveArrows();
+        }
+      });
+      row.addEventListener('click', () => playUciMoveOnBoard(item.move, side));
+
+      listEl.appendChild(row);
+    }
+  }
+
+  function renderMoveArrows() {
+    const svg = el.arrowSvg;
+    svg.innerHTML = '';
+    const filter = el.arrowFilter.value;
+    if (filter === 'off' && !engineState.hovered) return;
+
+    const sidesToDraw = [];
+    if (engineState.hovered) {
+      sidesToDraw.push(engineState.hovered.side);
+    } else if (filter === 'both') {
+      sidesToDraw.push('w', 'b');
+    } else if (filter === 'red') {
+      sidesToDraw.push('w');
+    } else if (filter === 'black') {
+      sidesToDraw.push('b');
+    } else {
+      sidesToDraw.push(el.sideToMove.value === 'b' ? 'b' : 'w');
+    }
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const colors = {
+      w: ['#e53935', '#fb8c00', '#d4a000'],
+      b: ['#16a34a', '#0284c7', '#7c3aed'],
+    };
+
+    const defs = document.createElementNS(ns, 'defs');
+    svg.appendChild(defs);
+
+    const addMarker = (id, color) => {
+      const m = document.createElementNS(ns, 'marker');
+      m.setAttribute('id', id);
+      m.setAttribute('viewBox', '0 0 10 10');
+      m.setAttribute('refX', '7.5');
+      m.setAttribute('refY', '5');
+      m.setAttribute('markerWidth', '4.2');
+      m.setAttribute('markerHeight', '4.2');
+      m.setAttribute('orient', 'auto-start-reverse');
+      const p = document.createElementNS(ns, 'path');
+      p.setAttribute('d', 'M 0 1 L 9 5 L 0 9 z');
+      p.setAttribute('fill', color);
+      m.appendChild(p);
+      defs.appendChild(m);
+    };
+
+    // Draw #3 -> #2 -> #1 so best move sits cleanly on top
+    for (const side of sidesToDraw) {
+      const moves = engineState.results[side].slice(0, 3).reverse();
+      for (const item of moves) {
+        const mv = parseUciMove(item.move);
+        if (!mv) continue;
+        const isHoverTarget = engineState.hovered
+          && engineState.hovered.side === side
+          && engineState.hovered.move === item.move;
+        const dim = engineState.hovered && !isHoverTarget;
+
+        const p1 = toDisplayCoords(mv.r1, mv.c1);
+        const p2 = toDisplayCoords(mv.r2, mv.c2);
+        const x1 = 50 + p1.c * 100, y1 = 50 + p1.r * 100;
+        const x2 = 50 + p2.c * 100, y2 = 50 + p2.r * 100;
+        const dx = x2 - x1, dy = y2 - y1;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1) continue;
+
+        const ux = dx / dist, uy = dy / dist;
+        const sx = x1 + ux * 26, sy = y1 + uy * 26;
+        const ex = x2 - ux * 24, ey = y2 - uy * 24;
+
+        const color = colors[side][item.pvIndex - 1] || colors[side][0];
+        const mid = `arr-${side}-${item.pvIndex}`;
+        addMarker(mid, color);
+
+        const g = document.createElementNS(ns, 'g');
+        g.setAttribute('opacity', dim ? '0.2' : (isHoverTarget ? '0.98' : (item.pvIndex === 1 ? '0.88' : '0.72')));
+
+        const strokeW = item.pvIndex === 1 ? 15 : (item.pvIndex === 2 ? 12 : 9.5);
+        const line = document.createElementNS(ns, 'line');
+        line.setAttribute('x1', sx);
+        line.setAttribute('y1', sy);
+        line.setAttribute('x2', ex);
+        line.setAttribute('y2', ey);
+        line.setAttribute('stroke', color);
+        line.setAttribute('stroke-width', isHoverTarget ? strokeW + 3 : strokeW);
+        line.setAttribute('stroke-linecap', 'round');
+        line.setAttribute('marker-end', `url(#${mid})`);
+        g.appendChild(line);
+
+        // Rank number badge near arrow tail/midpoint
+        const bx = sx + (ex - sx) * 0.38;
+        const by = sy + (ey - sy) * 0.38;
+        const circ = document.createElementNS(ns, 'circle');
+        circ.setAttribute('cx', bx);
+        circ.setAttribute('cy', by);
+        circ.setAttribute('r', '17');
+        circ.setAttribute('fill', color);
+        circ.setAttribute('stroke', '#fff');
+        circ.setAttribute('stroke-width', '3');
+        g.appendChild(circ);
+
+        const txt = document.createElementNS(ns, 'text');
+        txt.setAttribute('x', bx);
+        txt.setAttribute('y', by + 1);
+        txt.setAttribute('text-anchor', 'middle');
+        txt.setAttribute('dominant-baseline', 'central');
+        txt.setAttribute('fill', '#fff');
+        txt.setAttribute('font-size', '21');
+        txt.setAttribute('font-weight', '800');
+        txt.setAttribute('font-family', 'sans-serif');
+        txt.textContent = String(item.pvIndex);
+        g.appendChild(txt);
+
+        svg.appendChild(g);
+      }
+    }
+  }
+
+  function getRequiredMoveSide() {
+    const cur = playHistory.currentIndex;
+    const curEntry = cur >= 0 ? playHistory.entries[cur] : null;
+    if (curEntry && curEntry.type === 'move') {
+      return curEntry.side === 'w' ? 'b' : 'w';
+    }
+    return null;
+  }
+
+  function playUciMoveOnBoard(uci, side) {
+    const mv = parseUciMove(uci);
+    if (!mv) return;
+    if (side) {
+      const requiredSide = getRequiredMoveSide();
+      if (requiredSide && side !== requiredSide) {
+        const reqName = requiredSide === 'w' ? 'Red' : 'Black';
+        const curName = side === 'w' ? 'Red' : 'Black';
+        showToast(`It is ${reqName}'s turn — ${curName} cannot move twice in a row`, 'warn');
+        return;
+      }
+    }
+    executeStandardMove(mv.r1, mv.c1, mv.r2, mv.c2, false);
+  }
+
+  function cloneBoard(board) {
+    return board.map(row => row.slice());
+  }
+
+  function resetPlayHistory(sourceLabel) {
+    playHistory.entries = [{
+      type: 'init',
+      sourceLabel,
+      fen: boardToFen(state.board),
+      board: cloneBoard(getStandardBoard(state.board)),
+      turn: el.sideToMove.value,
+      lastMove: null,
+    }];
+    playHistory.currentIndex = 0;
+    renderPlayHistory();
+  }
+
+  function pushPlayHistoryMove(side, uci, label, nextTurn) {
+    if (playHistory.currentIndex < playHistory.entries.length - 1) {
+      playHistory.entries = playHistory.entries.slice(0, playHistory.currentIndex + 1);
+    }
+    playHistory.entries.push({
+      type: 'move',
+      side,
+      uci,
+      label,
+      fen: boardToFen(state.board),
+      board: cloneBoard(getStandardBoard(state.board)),
+      turn: nextTurn,
+      lastMove: state.lastMove ? { ...state.lastMove } : null,
+    });
+    playHistory.currentIndex = playHistory.entries.length - 1;
+    renderPlayHistory();
+  }
+
+  function goToHistoryStep(index) {
+    if (index < 0 || index >= playHistory.entries.length) return;
+    const snap = playHistory.entries[index];
+    const nextBoard = emptyBoard();
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 9; c++) {
+        const sc = toDisplayCoords(r, c);
+        nextBoard[r][c] = snap.board[sc.r][sc.c];
+      }
+    }
+    state.board = nextBoard;
+    state.lastMove = snap.lastMove ? { ...snap.lastMove } : null;
+    state.confidence = emptyBoard();
+    clearSelection();
+    el.sideToMove.value = snap.turn;
+    engineState.hovered = null;
+    playHistory.currentIndex = index;
+    renderBoard();
+    updateFenFromBoard();
+    updateScoreSummary();
+    renderPlayHistory();
+  }
+
+  function refreshHistoryNotations() {
+    if (!playHistory.entries.length) return;
+    for (let i = 0; i < playHistory.entries.length; i++) {
+      const entry = playHistory.entries[i];
+      entry.fen = `${boardToPlacement(entry.board, true, true)} ${entry.turn} - - 0 1`;
+      if (entry.type === 'move' && i > 0) {
+        entry.label = uciToChineseNotation(playHistory.entries[i - 1].board, entry.uci, true);
+      }
+    }
+    renderPlayHistory();
+  }
+
+  function renderPlayHistory() {
+    const list = el.historyList;
+    if (!list) return;
+    list.innerHTML = '';
+
+    const entries = playHistory.entries;
+    const cur = playHistory.currentIndex;
+    const moveCount = Math.max(0, entries.length - 1);
+
+    el.historyCount.textContent = String(moveCount);
+    el.btnHistPrev.disabled = cur <= 0;
+    el.btnHistNext.disabled = cur < 0 || cur >= entries.length - 1;
+
+    if (!entries.length) return;
+
+    // Step 0: Initial FEN (e.g. from screenshot)
+    const init = entries[0];
+    const initBtn = document.createElement('button');
+    initBtn.type = 'button';
+    initBtn.className = 'history-init' + (cur === 0 ? ' active' : '');
+    initBtn.title = 'Jump to initial FEN position';
+    initBtn.addEventListener('click', () => goToHistoryStep(0));
+
+    const initHead = document.createElement('div');
+    initHead.className = 'history-init-head';
+    const initTag = document.createElement('span');
+    initTag.className = 'history-init-tag';
+    initTag.textContent = `0. ${init.sourceLabel || 'Initial FEN'}`;
+    const initTurn = document.createElement('span');
+    initTurn.textContent = init.turn === 'b' ? 'Black to move' : 'Red to move';
+    initHead.append(initTag, initTurn);
+
+    const initFen = document.createElement('div');
+    initFen.className = 'history-init-fen';
+    initFen.textContent = init.fen;
+
+    initBtn.append(initHead, initFen);
+    list.appendChild(initBtn);
+
+    if (moveCount === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'history-empty';
+      empty.textContent = 'No moves played yet';
+      list.appendChild(empty);
+      return;
+    }
+
+    // Group moves into alternating pairs starting from whichever side moved first (Red/Black or Black/Red)
+    const firstSide = entries[1].side;
+    const secondSide = firstSide === 'w' ? 'b' : 'w';
+
+    const pairHead = document.createElement('div');
+    pairHead.className = 'history-pair-head';
+    const headNum = document.createElement('span');
+    headNum.textContent = '#';
+    const col1 = document.createElement('span');
+    col1.className = firstSide === 'w' ? 'h-red' : 'h-black';
+    col1.textContent = firstSide === 'w' ? '● Red' : '● Black';
+    const col2 = document.createElement('span');
+    col2.className = secondSide === 'w' ? 'h-red' : 'h-black';
+    col2.textContent = secondSide === 'w' ? '● Red' : '● Black';
+    pairHead.append(headNum, col1, col2);
+    list.appendChild(pairHead);
+
+    const rows = [];
+    for (let i = 1; i < entries.length; i++) {
+      const m = entries[i];
+      if (m.side === firstSide) {
+        rows.push([ { idx: i, entry: m }, null ]);
+      } else {
+        const last = rows[rows.length - 1];
+        if (last && last[1] === null) {
+          last[1] = { idx: i, entry: m };
+        } else {
+          rows.push([ null, { idx: i, entry: m } ]);
+        }
+      }
+    }
+
+    const createMoveCell = (slot) => {
+      if (!slot) {
+        const empty = document.createElement('span');
+        empty.className = 'history-slot-empty';
+        empty.textContent = '—';
+        return empty;
+      }
+      const { idx, entry } = slot;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `history-move ${entry.side === 'w' ? 'red' : 'black'}${cur === idx ? ' active' : ''}`;
+      btn.title = `${entry.side === 'w' ? 'Red' : 'Black'}: ${entry.label} (${entry.uci})`;
+      btn.addEventListener('click', () => goToHistoryStep(idx));
+      const dot = document.createElement('span');
+      dot.className = 'h-dot';
+      const txt = document.createElement('span');
+      txt.textContent = entry.label;
+      btn.append(dot, txt);
+      return btn;
+    };
+
+    rows.forEach((pair, rIdx) => {
+      const row = document.createElement('div');
+      row.className = 'history-row';
+      const num = document.createElement('span');
+      num.className = 'history-num';
+      num.textContent = `${rIdx + 1}.`;
+      row.append(num, createMoveCell(pair[0]), createMoveCell(pair[1]));
+      list.appendChild(row);
+    });
+
+    const activeEl = list.querySelector('.active');
+    if (activeEl) {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function onBoardPositionChanged() {
+    engineState.results = { w: [], b: [] };
+    engineState.depths = { w: 0, b: 0 };
+    engineState.notes = { w: '', b: '' };
+    engineState.hovered = null;
+    renderSideMoves('w');
+    renderSideMoves('b');
+    renderMoveArrows();
+
+    clearTimeout(engineState.autoTimer);
+    if (engineState.running) stopPikafish(true);
+
+    // Automatically re-analyze once the engine assets are already downloaded & Auto-analyze is on
+    if (engineState.assets && el.chkAutoAnalyze.checked) {
+      engineState.autoTimer = setTimeout(() => runPikafishBothSides(), 250);
+    }
+  }
+
+  el.btnAnalyze.addEventListener('click', runPikafishBothSides);
+  el.btnStopEngine.addEventListener('click', () => stopPikafish(false));
+  el.btnHistPrev.addEventListener('click', () => goToHistoryStep(playHistory.currentIndex - 1));
+  el.btnHistNext.addEventListener('click', () => goToHistoryStep(playHistory.currentIndex + 1));
+  el.arrowFilter.addEventListener('change', renderMoveArrows);
+  el.engineLimit.addEventListener('change', () => {
+    if (engineState.assets && !engineState.running && el.chkAutoAnalyze.checked) {
+      runPikafishBothSides();
+    }
+  });
+
+  // =========================================================================
+  // Initialization
+  // =========================================================================
+  drawBoardSvg();
+  buildTemplates();
+  loadFenIntoBoard('rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1');
+  updateFenFromBoard();
+  resetPlayHistory('Start Position');
+
+  // Rebuild templates once the calligraphic Kaiti web font finishes loading
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      buildTemplates();
+      if (state.sourceImg && state.corners) parseBoardFromSource();
+    });
+  }
+})();
+</script>
+</body>
+</html>
